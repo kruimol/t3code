@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { lazy, Suspense, useEffect } from "react";
 
+import { exportChatDialog } from "./chat/exportChatDialogState";
 import { finishCustomSnooze, useCustomSnoozeRequest } from "./customSnoozeDialogStore";
 import { DialogWindow } from "./DialogWindow";
 import { mcpAppDialogRequestAtom } from "./mcp/useInAnotherAppDialogStore";
@@ -13,6 +14,23 @@ const LazyUseInAnotherAppDialog = lazy(() =>
     default: module.UseInAnotherAppDialog,
   })),
 );
+
+const LazyExportChatDialog = lazy(() =>
+  import("./chat/ExportChatDialog").then((module) => ({ default: module.ExportChatDialog })),
+);
+
+export function ExportChatDialogHost() {
+  const request = useAtomValue(exportChatDialog.atom);
+  if (request === null) return null;
+  const close = () => exportChatDialog.close(request);
+  return (
+    <DialogWindow key={request.id} onWindowClosed={close}>
+      <Suspense fallback={null}>
+        <LazyExportChatDialog threadRef={request.threadRef} onClose={close} />
+      </Suspense>
+    </DialogWindow>
+  );
+}
 
 export function CustomSnoozeDialogHost() {
   const request = useCustomSnoozeRequest((state) => state.request);

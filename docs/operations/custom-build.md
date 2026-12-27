@@ -34,6 +34,27 @@ cd ~/t3code && vp i
 systemctl --user stop t3 && vp run --filter t3 build; systemctl --user start t3
 ```
 
+## Show your changes in the Windows app
+
+The desktop app ships its own screens. Its version must match the release this fork is based on. After
+a build on the server, pack the screens there:
+
+```sh
+tar -czf ~/t3-web.tgz --exclude='*.map' -C ~/t3code/apps/web/dist .
+```
+
+Then in PowerShell on the PC, with your server's address:
+
+```powershell
+$dir = "$HOME\t3-web"
+scp ubuntu@SERVER:t3-web.tgz "$env:TEMP"
+mkdir $dir -Force | Out-Null
+tar -xzf "$env:TEMP\t3-web.tgz" -C $dir
+```
+
+Once per PC: press **Alt** in the app, choose **View → Use Custom Frontend…** and pick that folder.
+**View → Restore Bundled Frontend** goes back. See [custom frontends](../user/custom-frontends.md).
+
 ## Take a new upstream release
 
 Don't use the **Update** button for this server: it installs the official build, which the service

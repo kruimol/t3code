@@ -36,6 +36,7 @@ export type ThreadActionMenuId =
   | "copy-branch"
   | "copy-thread"
   | "copy-thread-id"
+  | "export"
   | "archive"
   | "delete";
 
@@ -178,6 +179,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "copy-branch",
     "copy-thread",
     "copy-thread-id",
+    "export",
   ].includes(action);
 }
 
@@ -515,6 +517,7 @@ export function buildSidebarThreadMenuItems(
         label: resolve(msg({ context: "submenu of other things to copy" })`Copy other`),
         children: copyChildren(state.branch, resolve).map(({ icon: _icon, ...child }) => child),
       },
+      { id: "export", label: resolve(msg("Export chat…")) },
     ],
     [
       {
@@ -694,6 +697,7 @@ export function buildThreadActionMenuItems(
       icon: "copy",
       children: copyChildren(state.branch, resolve),
     },
+    { id: "export", label: resolve(msg("Export chat…")), icon: "download" },
     { id: "project-settings", label: resolve(msg("Project settings")), icon: "settings" },
     {
       id: "archive",

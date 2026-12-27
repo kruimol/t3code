@@ -71,6 +71,13 @@ describe("buildThreadActionMenuItems", () => {
     },
   );
 
+  it("offers export in both menus, also to a read-only client", () => {
+    const state = { ...baseState, canOperate: false, confirmsDelete: true };
+    for (const items of [buildThreadActionMenuItems(state), buildSidebarThreadMenuItems(state)]) {
+      expect(items.find((item) => item.id === "export")).not.toHaveProperty("disabled");
+    }
+  });
+
   it("disables archive, moving and turning into a project while the thread is running", () => {
     const items = buildThreadActionMenuItems({
       ...baseState,

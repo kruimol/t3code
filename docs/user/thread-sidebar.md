@@ -116,6 +116,7 @@ An agent can also designate a PR for review when it launches a dedicated thread.
 
 - **Command palette** (`Cmd/Ctrl+K`): Searches threads across connected environments by title, branch, PR, project, and message contents (use `"exact phrase"` for exact matches). On mobile, use the thread list search (or `Cmd+K` on iPad with a keyboard).
 - **Copy reference**: Copies the linked PR URL if one exists, otherwise a thread link that pastes into any composer as a thread chip. Use **Copy link** in the thread menu (or **Copy thread** on mobile) to force a thread link, or **Copy other → Thread ID** for scripts and the `t3` CLI.
+- **Export chat**: On web and desktop, saves the whole chat (up to 50 MB) as Markdown, HTML, or PDF. Tool calls, thinking, and times are optional. Attachments are listed by name only. PDF uses the print window: choose **Save as PDF** there.
 
 ## Usage limits, subagents, and thread details
 

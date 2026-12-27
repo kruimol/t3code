@@ -69,30 +69,35 @@ function truncateUtf8(input: string, maxBytes: number): string {
   return input.slice(0, end);
 }
 
-function sanitizePlanFileSegment(input: string): string {
+export function sanitizeFileSegment(input: string, fallback: string): string {
   const slug = foldLatinLowercase(input)
     .replace(/[`'".,!?()[\]{}\p{Cf}\p{Me}\p{Variation_Selector}]+/gu, "")
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
     .replace(/^-+/, "");
   const sanitized = truncateUtf8(slug, MAX_PLAN_FILE_SEGMENT_BYTES).replace(/-+$/, "");
   // Windows reserves device names even when followed by .md.
-  if (/^(?:con|prn|aux|nul|(?:com|lpt)[1-9¹²³])$/.test(sanitized)) return `${sanitized}-plan`;
-  return sanitized.length > 0 ? sanitized : "plan";
+  if (/^(?:con|prn|aux|nul|(?:com|lpt)[1-9¹²³])$/.test(sanitized))
+    return `${sanitized}-${fallback}`;
+  return sanitized.length > 0 ? sanitized : fallback;
 }
 
 export const PLAN_IMPLEMENTATION_PROMPT_PREFIX = "PLEASE IMPLEMENT THIS PLAN:\n";
 
 export function buildProposedPlanMarkdownFilename(planMarkdown: string): string {
   const title = proposedPlanTitle(planMarkdown);
-  return `${sanitizePlanFileSegment(title ?? "plan")}.md`;
+  return `${sanitizeFileSegment(title ?? "plan", "plan")}.md`;
 }
 
 export function normalizePlanMarkdownForExport(planMarkdown: string): string {
   return `${planMarkdown.trimEnd()}\n`;
 }
 
-export function downloadPlanAsTextFile(filename: string, contents: string): void {
-  const blob = new Blob([contents], { type: "text/markdown;charset=utf-8" });
+export function downloadPlanAsTextFile(
+  filename: string,
+  contents: string,
+  type = "text/markdown",
+): void {
+  const blob = new Blob([contents], { type: `${type};charset=utf-8` });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
