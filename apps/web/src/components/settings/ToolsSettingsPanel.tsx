@@ -51,6 +51,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { useMcpServerDialog } from "./McpServerDialog";
+import { SkillSyncSection } from "./SkillSyncSection";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
@@ -324,6 +325,13 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
           switchLockedReason={agentServersLockedReason}
           editDisabledReason={editDisabledReason}
           onImport={servers.importServer}
+        />
+      ) : null}
+      {canManage && settings && !projectScoped ? (
+        <SkillSyncSection
+          environmentId={environmentId}
+          settings={settings.skillSync}
+          canEdit={canEdit}
         />
       ) : null}
       {rememberedApprovals.length > 0 ? (

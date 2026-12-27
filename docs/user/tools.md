@@ -119,6 +119,23 @@ supported yet.
 exact name. Only Claude, Codex, OpenCode and GitHub Copilot apply it; other agents have no way to hide one skill, so they
 can still use it.
 
+### Sync skills and rules to every agent
+
+Turn on **Settings → Tools → Skills and rules → Sync to all agents** to give Claude, Codex and Mistral
+Vibe the same skills and `AGENTS.md`. T3 Code links them into the folders of each agent installed on
+the environment. New threads use them.
+
+- **Git repository**: T3 Code reads `AGENTS.md` and `skills/<name>/SKILL.md` from the default branch
+  when it starts, every 15 minutes and on **Sync now**. It uses the machine's own git sign-in, so never
+  put a token in the address. Anyone who can push to the repository can steer your agents.
+- **Custom files**: add a skill file or `AGENTS.md` in T3 Code instead of the repository. It stays on
+  that environment. A custom skill replaces the repository's skill of the same name, and a custom
+  `AGENTS.md` replaces the repository's.
+
+T3 Code never overwrites a file, folder or link it didn't make. It lists the path under **Status**
+instead. Move yours away and sync again to use the shared one. If the repository can't be reached, the
+last synced version stays in place. Agents with a custom home folder aren't covered.
+
 ## Per project
 
 Ask an agent to add a server for one project only, or to switch one off there. Select the project

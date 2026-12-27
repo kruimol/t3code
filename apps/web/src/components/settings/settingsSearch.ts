@@ -1373,6 +1373,13 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/scheduled-tasks",
   },
   {
+    id: "skill-sync",
+    title: msg("Skills and rules"),
+    to: "/settings/tools",
+    scope: "environment",
+    searchTerms: [msg("sync skills AGENTS.md rules git repository custom files agents")],
+  },
+  {
     id: "mcp-servers",
     title: msg("MCP servers"),
     to: "/settings/tools",

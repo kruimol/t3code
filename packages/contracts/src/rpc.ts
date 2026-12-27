@@ -12,6 +12,7 @@ import {
   AgentToolsListError,
   AgentToolsListInput,
 } from "./agentTools.ts";
+import { SkillSyncError, SkillSyncFile, SkillSyncFilePath, SkillSyncStatus } from "./skillSync.ts";
 import {
   McpAppCallToolInput,
   McpAppCallToolResult,
@@ -654,6 +655,10 @@ export const WS_METHODS = {
   serverRefreshProviders: "server.refreshProviders",
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
+  skillSyncStatus: "skillSync.status",
+  skillSyncRun: "skillSync.run",
+  skillSyncSaveFile: "skillSync.saveFile",
+  skillSyncDeleteFile: "skillSync.deleteFile",
   serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
   serverUpdateProvider: "server.updateProvider",
   serverUpdateServer: "server.updateServer",
@@ -1042,6 +1047,30 @@ const WsToolsAgentMcpServersRpc = Rpc.make(WS_METHODS.toolsAgentMcpServers, {
   payload: Schema.Struct({}),
   success: AgentMcpServers,
   error: EnvironmentAuthorizationError,
+});
+
+const WsSkillSyncStatusRpc = Rpc.make(WS_METHODS.skillSyncStatus, {
+  payload: Schema.Struct({}),
+  success: SkillSyncStatus,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsSkillSyncRunRpc = Rpc.make(WS_METHODS.skillSyncRun, {
+  payload: Schema.Struct({}),
+  success: SkillSyncStatus,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsSkillSyncSaveFileRpc = Rpc.make(WS_METHODS.skillSyncSaveFile, {
+  payload: SkillSyncFile,
+  success: SkillSyncStatus,
+  error: Schema.Union([SkillSyncError, EnvironmentAuthorizationError]),
+});
+
+const WsSkillSyncDeleteFileRpc = Rpc.make(WS_METHODS.skillSyncDeleteFile, {
+  payload: Schema.Struct({ path: SkillSyncFilePath }),
+  success: SkillSyncStatus,
+  error: Schema.Union([SkillSyncError, EnvironmentAuthorizationError]),
 });
 
 const WsServerRunStorageCleanupRpc = Rpc.make(WS_METHODS.serverRunStorageCleanup, {
@@ -2825,6 +2854,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRefreshProvidersRpc,
   WsToolsListRpc,
   WsToolsAgentMcpServersRpc,
+  WsSkillSyncStatusRpc,
+  WsSkillSyncRunRpc,
+  WsSkillSyncSaveFileRpc,
+  WsSkillSyncDeleteFileRpc,
   WsServerUpdateProviderRpc,
   WsProviderConsumeResetCreditRpc,
   WsProviderAuthStartRpc,

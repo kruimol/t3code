@@ -1613,6 +1613,23 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:agent-mcp-servers",
       tag: WS_METHODS.toolsAgentMcpServers,
     }),
+    skillSyncStatus: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:skill-sync-status",
+      tag: WS_METHODS.skillSyncStatus,
+    }),
+    skillSyncRun: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:skill-sync-run",
+      tag: WS_METHODS.skillSyncRun,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+    }),
+    skillSyncSaveFile: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:skill-sync-save-file",
+      tag: WS_METHODS.skillSyncSaveFile,
+    }),
+    skillSyncDeleteFile: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:skill-sync-delete-file",
+      tag: WS_METHODS.skillSyncDeleteFile,
+    }),
     mcpGatewaySignInStart: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:mcp-gateway-sign-in-start",
       tag: WS_METHODS.mcpGatewaySignInStart,
