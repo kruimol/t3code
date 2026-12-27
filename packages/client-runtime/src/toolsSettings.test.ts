@@ -3,9 +3,10 @@ import {
   type AgentMcpServer,
   type McpServerConfig,
 } from "@t3tools/contracts/agentTools";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
-import { isAgentMcpServerInT3 } from "./toolsSettings.ts";
+import { isAgentMcpServerInT3, skillsOverview } from "./toolsSettings.ts";
 
 const transport = { type: "http", url: "https://tracker.example/mcp", headers: [] } as const;
 const agentServer = (
@@ -67,5 +68,65 @@ describe("isAgentMcpServerInT3", () => {
         isAgentMcpServerInT3(agentServer("s", found), { s: { enabled: true, transport: own } }),
       ).toBe(expected);
     }
+  });
+});
+
+describe("skillsOverview", () => {
+  const claude = ProviderInstanceId.make("claudeAgent");
+  const vibe = ProviderInstanceId.make("vibe");
+  const skill = (name: string, providers: ReadonlyArray<ProviderInstanceId>, scope?: string) => ({
+    name,
+    providers,
+    settingsEnabled: true,
+    enabled: true,
+    ...(scope === undefined ? {} : { scope }),
+  });
+  const sync = {
+    agents: [{ name: "Claude", linked: ["shared", "mine", "broken", "AGENTS.md"], conflicts: [] }],
+    files: [{ path: "skills/mine/SKILL.md", content: "" }],
+  };
+
+  it("names each skill's source", () => {
+    const rows = skillsOverview(
+      [
+        skill("shared", [vibe, claude], "agent"),
+        skill("mine", [claude], "user"),
+        skill("audit-suite:full-audit", [claude], "user"),
+        skill("review", [claude], "project"),
+        skill("own", [claude], "user"),
+        skill("vibe:import", [vibe], "agent"),
+      ],
+      sync,
+      [claude, vibe],
+    );
+    expect(Object.fromEntries(rows.map(({ name, source }) => [name, source]))).toEqual({
+      shared: "repository",
+      mine: "custom",
+      "audit-suite:full-audit": "plugin",
+      review: "project",
+      own: "personal",
+      "vibe:import": "agent",
+      broken: "repository",
+    });
+  });
+
+  it("finds active agents that lack a synced skill, also when every agent does", () => {
+    const rows = skillsOverview([skill("shared", [claude]), skill("own", [claude])], sync, [
+      claude,
+      vibe,
+    ]);
+    expect(rows.map(({ name, providers, missing }) => [name, providers, missing])).toEqual([
+      ["broken", [], [claude, vibe]],
+      ["mine", [], [claude, vibe]],
+      ["own", [claude], []],
+      ["shared", [claude], [vibe]],
+    ]);
+  });
+
+  it("leaves out agents that are not active", () => {
+    const rows = skillsOverview([skill("shared", [claude, vibe]), skill("own", [vibe])], null, [
+      claude,
+    ]);
+    expect(rows.map(({ name, providers }) => [name, providers])).toEqual([["shared", [claude]]]);
   });
 });

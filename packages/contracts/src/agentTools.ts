@@ -212,6 +212,8 @@ export const AgentToolsSkill = Schema.Struct({
   description: Schema.optionalKey(Schema.String),
   /** The provider instances whose agents can load it. */
   providers: Schema.Array(ProviderInstanceId),
+  /** Where the first of those agents says it comes from, in that agent's own words. */
+  scope: Schema.optionalKey(Schema.String),
   settingsEnabled: Schema.Boolean,
   enabled: Schema.Boolean,
 });

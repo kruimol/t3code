@@ -106,7 +106,7 @@ export function listAgentTools(input: {
     .toSorted(byName);
   const skills = new Map<
     string,
-    { name: string; description?: string; providers: ProviderInstanceId[] }
+    { name: string; description?: string; scope?: string; providers: ProviderInstanceId[] }
   >();
   for (const provider of input.providers) {
     const workspace = provider.workspaceSnapshots?.find((snapshot) => snapshot.cwd === input.cwd);
@@ -116,6 +116,7 @@ export function listAgentTools(input: {
       const entry = skills.get(key) ?? {
         name: skill.name,
         ...(skill.description === undefined ? {} : { description: skill.description }),
+        ...(skill.scope === undefined ? {} : { scope: skill.scope }),
         providers: [],
       };
       if (!entry.providers.includes(provider.instanceId)) entry.providers.push(provider.instanceId);

@@ -1,6 +1,6 @@
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerProvider, ServerProviderSkill } from "@t3tools/contracts/server";
 import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import { describe, expect, it } from "vite-plus/test";
@@ -11,7 +11,11 @@ const projectId = ProjectId.make("project-a");
 const claude = ProviderInstanceId.make("claudeAgent");
 const codex = ProviderInstanceId.make("codex");
 
-const skill = (name: string, enabled = true) => ({ name, path: `/skills/${name}`, enabled });
+const skill = (name: string, enabled = true): ServerProviderSkill => ({
+  name,
+  path: `/skills/${name}`,
+  enabled,
+});
 const provider = (
   instanceId: ProviderInstanceId,
   skills: ReturnType<typeof skill>[],
@@ -88,6 +92,16 @@ describe("listAgentTools", () => {
       resolveAgentTools(settings, projectId, overrides).servers.map((server) => server.name),
     ).toEqual(["github", "tracker"]);
   });
+});
+
+it("keeps the scope an agent reports for a skill", () => {
+  const { skills } = listAgentTools({
+    settings,
+    projectId: null,
+    overrides: undefined,
+    providers: [provider(claude, [{ ...skill("review"), scope: "project" }])],
+  });
+  expect(skills.map(({ name, scope }) => [name, scope])).toEqual([["review", "project"]]);
 });
 
 describe("resolveAgentTools", () => {

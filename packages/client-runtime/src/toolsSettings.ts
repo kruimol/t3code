@@ -2,6 +2,7 @@ import {
   isSuggestedMcpServerName,
   type AgentMcpServer,
   type AgentMcpServerSource,
+  type AgentToolsSkill,
   type McpServerConfig,
   type McpServerProjectOverride,
   type McpServerTransport,
@@ -12,6 +13,7 @@ import type { McpGatewayServer, McpGatewaySignOutInput } from "@t3tools/contract
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { McpStartupFailure, ServerProvider } from "@t3tools/contracts/server";
 import type { ServerSettings, ServerSettingsPatch } from "@t3tools/contracts/settings";
+import type { SkillSyncStatus } from "@t3tools/contracts/skillSync";
 import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
 import { fileDisplayName } from "@t3tools/shared/path";
 import * as Atom from "effect/reactivity/Atom";
@@ -609,3 +611,70 @@ export function mcpServerNoteCopy(
       };
   }
 }
+
+export type SkillSource = "repository" | "custom" | "plugin" | "project" | "personal" | "agent";
+
+export interface SkillOverviewRow extends AgentToolsSkill {
+  readonly source: SkillSource;
+  /** Active agents that lack a skill T3 Code syncs. */
+  readonly missing: ReadonlyArray<ProviderInstanceId>;
+}
+
+function unsyncedSkillSource({ name, scope }: AgentToolsSkill): SkillSource {
+  switch (scope?.toLowerCase()) {
+    case "agent":
+    case "system":
+    case "builtin":
+      return "agent";
+    case "plugin":
+      return "plugin";
+    case "project":
+    case "repo":
+    case "workspace":
+    case "local":
+      return "project";
+    default:
+      return name.includes(":") ? "plugin" : "personal";
+  }
+}
+
+/** Every skill of the active agents, and every synced one, also when no agent could load it. */
+export function skillsOverview(
+  skills: ReadonlyArray<AgentToolsSkill>,
+  sync: Pick<SkillSyncStatus, "agents" | "files"> | null,
+  activeProviders: ReadonlyArray<ProviderInstanceId>,
+): ReadonlyArray<SkillOverviewRow> {
+  const synced = new Set(sync?.agents.flatMap(({ linked }) => linked) ?? []);
+  synced.delete("AGENTS.md");
+  const listed = new Set(skills.map(({ name }) => name));
+  const unloaded = [...synced]
+    .filter((name) => !listed.has(name))
+    .map((name): AgentToolsSkill => ({
+      name,
+      providers: [],
+      settingsEnabled: true,
+      enabled: true,
+    }));
+  const rows = [...skills, ...unloaded]
+    .map((skill): SkillOverviewRow => {
+      const isSynced = synced.has(skill.name);
+      const isCustom = sync?.files.some(({ path }) => path.startsWith(`skills/${skill.name}/`));
+      return {
+        ...skill,
+        providers: skill.providers.filter((id) => activeProviders.includes(id)),
+        source: !isSynced ? unsyncedSkillSource(skill) : isCustom ? "custom" : "repository",
+        missing: isSynced ? activeProviders.filter((id) => !skill.providers.includes(id)) : [],
+      };
+    })
+    .filter(({ providers, missing }) => providers.length + missing.length > 0);
+  return rows.sort((left, right) => left.name.localeCompare(right.name));
+}
+
+export const SKILL_SOURCE_LABELS: Readonly<Record<SkillSource, string | Msg>> = {
+  repository: msg({ context: "where a skill comes from" })`Git repository`,
+  custom: msg({ context: "where a skill comes from" })`Custom file`,
+  plugin: msg({ context: "where a skill comes from" })`Plugin`,
+  project: msg({ context: "where a skill comes from" })`Project`,
+  personal: msg({ context: "where a skill comes from" })`Personal`,
+  agent: msg({ context: "where a skill comes from" })`Built into the agent`,
+};

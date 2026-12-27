@@ -1390,6 +1390,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("sync skills AGENTS.md rules git repository custom files agents")],
   },
   {
+    id: "all-skills",
+    title: msg("All skills"),
+    to: "/settings/tools",
+    scope: "environment",
+    searchTerms: [msg("skills overview source description agents missing")],
+  },
+  {
     id: "mcp-servers",
     title: msg("MCP servers"),
     to: "/settings/tools",

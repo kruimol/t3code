@@ -4402,11 +4402,12 @@ const layerWsRpc = (
                     ),
                   )).thread;
             const projectId = thread?.projectId ?? input.projectId ?? null;
-            // Some providers (Claude) scan skills per folder: the thread's worktree or project root.
+            // Some providers (Claude) scan skills per folder: the thread's worktree, the project root,
+            // or the home folder, which holds no project's skills.
             const cwd =
               thread?.worktreePath ??
               (projectId === null
-                ? undefined
+                ? yield* HostProcess.HomeDirectory
                 : Option.getOrUndefined(
                     Option.map(
                       yield* projectService

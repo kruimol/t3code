@@ -119,6 +119,11 @@ supported yet.
 exact name. Only Claude, Codex, OpenCode and GitHub Copilot apply it; other agents have no way to hide one skill, so they
 can still use it.
 
+**Settings → Tools → All skills** lists every skill of the enabled agents, with its description,
+source and agents. Select a project at the top to include that project's own skills. A synced skill
+that an agent didn't load says **Missing in** that agent: check its `SKILL.md`. Some agents don't say
+where a skill comes from; those skills show as built into the agent.
+
 ### Sync skills and rules to every agent
 
 Turn on **Settings → Tools → Skills and rules → Sync to all agents** to give Claude, Codex and Mistral
