@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { lazy, Suspense, useEffect } from "react";
 
 import { exportChatDialog } from "./chat/exportChatDialogState";
+import { closeSaveToBrainDialog, saveToBrainRequestAtom } from "./chat/saveToBrainDialogState";
 import { finishCustomSnooze, useCustomSnoozeRequest } from "./customSnoozeDialogStore";
 import { DialogWindow } from "./DialogWindow";
 import { mcpAppDialogRequestAtom } from "./mcp/useInAnotherAppDialogStore";
@@ -27,6 +28,22 @@ export function ExportChatDialogHost() {
     <DialogWindow key={request.id} onWindowClosed={close}>
       <Suspense fallback={null}>
         <LazyExportChatDialog threadRef={request.threadRef} onClose={close} />
+      </Suspense>
+    </DialogWindow>
+  );
+}
+
+const LazySaveToBrainDialog = lazy(() =>
+  import("./chat/SaveToBrainDialog").then((module) => ({ default: module.SaveToBrainDialog })),
+);
+
+export function SaveToBrainDialogHost() {
+  const request = useAtomValue(saveToBrainRequestAtom);
+  if (request === null) return null;
+  return (
+    <DialogWindow onWindowClosed={closeSaveToBrainDialog}>
+      <Suspense fallback={null}>
+        <LazySaveToBrainDialog request={request} onClose={closeSaveToBrainDialog} />
       </Suspense>
     </DialogWindow>
   );

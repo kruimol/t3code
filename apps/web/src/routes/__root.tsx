@@ -23,6 +23,7 @@ import { CommandPalette } from "../components/CommandPalette";
 import {
   CustomSnoozeDialogHost,
   ExportChatDialogHost,
+  SaveToBrainDialogHost,
   UseInAnotherAppDialogHost,
 } from "../components/LazyRootDialogs";
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
@@ -224,6 +225,7 @@ function RootRouteBranch() {
       <ThreadGroupDialogHost />
       <GuestShareDialogHost />
       <ExportChatDialogHost />
+      <SaveToBrainDialogHost />
       <ThreadHandoffDialogHost />
       <ThreadWorkspaceDialogHost />
       <ProjectCloneToastCoordinator />

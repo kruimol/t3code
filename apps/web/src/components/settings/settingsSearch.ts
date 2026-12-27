@@ -31,6 +31,7 @@ export type SettingsPath =
   | "/settings/snap-shot"
   | "/settings/providers"
   | "/settings/tools"
+  | "/settings/brain"
   | "/settings/threads"
   | "/settings/browser"
   | "/settings/devices"
@@ -118,6 +119,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg
   "/settings/devices": msg("Devices"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
   "/settings/tools": msg("Tools"),
+  "/settings/brain": msg("Brain"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
@@ -165,6 +167,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     paths: [
       "/settings/providers",
       "/settings/tools",
+      "/settings/brain",
       "/settings/threads",
       "/settings/browser",
       "/settings/devices",
@@ -1373,6 +1376,13 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/scheduled-tasks",
   },
   {
+    id: "brain-notes",
+    title: msg("Brain notes"),
+    to: "/settings/brain",
+    scope: "environment",
+    searchTerms: [msg("shared memory notes agents edit delete undo")],
+  },
+  {
     id: "skill-sync",
     title: msg("Skills and rules"),
     to: "/settings/tools",
@@ -1852,6 +1862,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/secrets": null,
   "/settings/scheduled-tasks": null,
   "/settings/tools": null,
+  "/settings/brain": null,
   "/settings/maintenance": null,
   "/settings/labs": null,
   "/settings/about": null,

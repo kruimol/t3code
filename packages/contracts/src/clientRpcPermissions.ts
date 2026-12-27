@@ -29,6 +29,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.previewClose]: AuthPreviewOperateScope,
   // Stopping a server signals its processes, as closing a terminal does.
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
+  [WS_METHODS.brainWrite]: AuthProvidersManageScope,
+  [WS_METHODS.brainUndo]: AuthProvidersManageScope,
+  [WS_METHODS.brainShorten]: AuthProvidersManageScope,
   [WS_METHODS.skillSyncRun]: AuthProvidersManageScope,
   [WS_METHODS.skillSyncSaveFile]: AuthProvidersManageScope,
   [WS_METHODS.skillSyncDeleteFile]: AuthProvidersManageScope,

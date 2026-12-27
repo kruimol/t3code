@@ -12,6 +12,14 @@ import {
   AgentToolsListError,
   AgentToolsListInput,
 } from "./agentTools.ts";
+import {
+  BrainError,
+  BrainShortenInput,
+  BrainShortenResult,
+  BrainState,
+  BrainUndoInput,
+  BrainWriteInput,
+} from "./brain.ts";
 import { SkillSyncError, SkillSyncFile, SkillSyncFilePath, SkillSyncStatus } from "./skillSync.ts";
 import {
   McpAppCallToolInput,
@@ -655,6 +663,10 @@ export const WS_METHODS = {
   serverRefreshProviders: "server.refreshProviders",
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
+  brainRead: "brain.read",
+  brainWrite: "brain.write",
+  brainUndo: "brain.undo",
+  brainShorten: "brain.shorten",
   skillSyncStatus: "skillSync.status",
   skillSyncRun: "skillSync.run",
   skillSyncSaveFile: "skillSync.saveFile",
@@ -1047,6 +1059,30 @@ const WsToolsAgentMcpServersRpc = Rpc.make(WS_METHODS.toolsAgentMcpServers, {
   payload: Schema.Struct({}),
   success: AgentMcpServers,
   error: EnvironmentAuthorizationError,
+});
+
+const WsBrainReadRpc = Rpc.make(WS_METHODS.brainRead, {
+  payload: Schema.Struct({}),
+  success: BrainState,
+  error: Schema.Union([BrainError, EnvironmentAuthorizationError]),
+});
+
+const WsBrainWriteRpc = Rpc.make(WS_METHODS.brainWrite, {
+  payload: BrainWriteInput,
+  success: BrainState,
+  error: Schema.Union([BrainError, EnvironmentAuthorizationError]),
+});
+
+const WsBrainUndoRpc = Rpc.make(WS_METHODS.brainUndo, {
+  payload: BrainUndoInput,
+  success: BrainState,
+  error: Schema.Union([BrainError, EnvironmentAuthorizationError]),
+});
+
+const WsBrainShortenRpc = Rpc.make(WS_METHODS.brainShorten, {
+  payload: BrainShortenInput,
+  success: BrainShortenResult,
+  error: Schema.Union([BrainError, EnvironmentAuthorizationError]),
 });
 
 const WsSkillSyncStatusRpc = Rpc.make(WS_METHODS.skillSyncStatus, {
@@ -2854,6 +2890,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRefreshProvidersRpc,
   WsToolsListRpc,
   WsToolsAgentMcpServersRpc,
+  WsBrainReadRpc,
+  WsBrainWriteRpc,
+  WsBrainUndoRpc,
+  WsBrainShortenRpc,
   WsSkillSyncStatusRpc,
   WsSkillSyncRunRpc,
   WsSkillSyncSaveFileRpc,

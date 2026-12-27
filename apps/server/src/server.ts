@@ -131,6 +131,7 @@ import * as McpClientOAuth from "./mcp/McpClientOAuth.ts";
 import * as CommandRelay from "./mcp/CommandRelay.ts";
 import * as McpGateway from "./mcp/McpGateway.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import * as Brain from "./brain/Brain.ts";
 import * as SkillSync from "./skillSync/SkillSync.ts";
 import * as McpServerIcons from "./mcp/McpServerIcons.ts";
 import * as McpSignInNotices from "./mcp/McpSignInNotices.ts";
@@ -1516,6 +1517,7 @@ export const layerApplication = Layer.unwrap(
 
     return layerServerApplication.pipe(
       Layer.provide(CloudLink.layer.pipe(Layer.provideMerge(ConnectReachability.layer))),
+      Layer.provide(Brain.layer.pipe(Layer.provide(ProcessRunner.layer))),
       Layer.provideMerge(layerRuntimeServices),
       // Serve and session recovery can shut down together while the HTTP listener still owns its port.
       Layer.merge(layerTailscaleServe),

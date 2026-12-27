@@ -1613,6 +1613,22 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:agent-mcp-servers",
       tag: WS_METHODS.toolsAgentMcpServers,
     }),
+    brainRead: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:brain-read",
+      tag: WS_METHODS.brainRead,
+    }),
+    brainWrite: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:brain-write",
+      tag: WS_METHODS.brainWrite,
+    }),
+    brainUndo: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:brain-undo",
+      tag: WS_METHODS.brainUndo,
+    }),
+    brainShorten: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:brain-shorten",
+      tag: WS_METHODS.brainShorten,
+    }),
     skillSyncStatus: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:skill-sync-status",
       tag: WS_METHODS.skillSyncStatus,

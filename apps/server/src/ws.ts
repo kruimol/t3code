@@ -140,6 +140,7 @@ import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import * as Brain from "./brain/Brain.ts";
 import * as SkillSync from "./skillSync/SkillSync.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
@@ -3452,6 +3453,7 @@ const layerWsRpc = (
         const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
         const mcpSignIn = yield* McpSignIn.McpSignIn;
         const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
+        const brain = yield* Brain.Brain;
         const skillSync = yield* SkillSync.SkillSync;
         const analytics = yield* AnalyticsService.AnalyticsService;
         const originProps = clientAnalyticsProps;
@@ -4377,6 +4379,11 @@ const layerWsRpc = (
               Effect.andThen(peerLinkRequests.answer(input)),
             ),
           [WS_METHODS.toolsAgentMcpServers]: () => agentMcpServers.list,
+          [WS_METHODS.brainRead]: () => brain.read,
+          [WS_METHODS.brainWrite]: brain.write,
+          [WS_METHODS.brainUndo]: ({ commit }) => brain.undo(commit),
+          [WS_METHODS.brainShorten]: ({ text }) =>
+            brain.shorten(text).pipe(Effect.map((short) => ({ text: short }))),
           [WS_METHODS.skillSyncStatus]: () => skillSync.status,
           [WS_METHODS.skillSyncRun]: () => skillSync.run,
           [WS_METHODS.skillSyncSaveFile]: skillSync.saveFile,
