@@ -9,6 +9,7 @@ import {
   type AccessSettingId,
   accessSettingPresence,
   accessSettingTarget,
+  isServerSetting,
   type AccessSettingsEnvironment,
   createAccessSettingsAtom,
   createAccessSettingWriter,
@@ -95,6 +96,7 @@ const SEARCH_IDS = {
   approval: "connect-device-approval",
   tunnel: "t3-connect",
   preview: "preview-tunnel",
+  linked: "share-linked-environments",
   activity: "publish-agent-activity",
   webhooks: "hold-webhooks-while-offline",
 } as const satisfies Record<AccessSettingId, string>;
@@ -114,6 +116,7 @@ export function AccessSettingsSection() {
     approval: gt`Devices that sign in to your T3 Connect account wait until someone already connected approves them.`,
     tunnel: gt`Makes environments available to your other devices through T3 Connect.`,
     preview: gt`Lets other devices open an environment's local servers. Off: browser tabs stream from it instead.`,
+    linked: gt`Devices connected to an environment also connect to the machines it has a Full access link to.`,
     activity: gt`Sends activity to mobile notifications and Live Activities. Works without T3 Connect.`,
     webhooks: gt`Keeps webhook requests for up to 24 hours while an environment is offline, then delivers them.`,
   };
@@ -128,7 +131,7 @@ export function AccessSettingsSection() {
           const { title } = setting(SEARCH_IDS[id]);
           const presence = accessSettingPresence(id, settings);
           if (presence === "hidden") return null;
-          if (id !== "approval" && id !== "preview" && !signedIn) {
+          if (!isServerSetting(id) && !signedIn) {
             return id === "tunnel" ? (
               <SettingsRow
                 key={id}

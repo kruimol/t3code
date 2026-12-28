@@ -1,5 +1,6 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { expect } from "@effect/vitest";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -66,6 +67,48 @@ const toEnvId = (id: EnvironmentId | string): EnvironmentId =>
   typeof id === "string" ? EnvironmentId.make(id) : id;
 
 export const Onboarding = {
+  /** `hub` holds a full-access link to `linked` and can get a client a pairing for it. */
+  linkFromHub(hub: HostRef, linked: HostRef): StoryStep {
+    return doStep(`${hub.environmentId} links to ${linked.environmentId}`, (state) => {
+      const { httpBaseUrl, descriptor } = state.host(linked);
+      const link = { environmentId: linked.environmentId, label: descriptor.label };
+      state
+        .host(hub)
+        .setRpcHandler(WS_METHODS.peerLinksNames, ({ socket, request }) =>
+          Effect.sync(() => socket.sendExitSuccess(request.id, { links: [link] })),
+        );
+      state.host(hub).setRpcHandler(WS_METHODS.peerLinksPairClient, ({ socket, request }) =>
+        Effect.sync(() =>
+          socket.sendExitSuccess(request.id, {
+            type: "credential",
+            ...link,
+            urls: ["https://not-reachable.example.test", httpBaseUrl],
+            credential: "linked-code",
+            expiresAt: "2099-01-01T00:00:00.000Z",
+          }),
+        ),
+      );
+    });
+  },
+
+  shareLinkedEnvironments(hub: HostRef, on: boolean): StoryStep {
+    return doStep(`${hub.environmentId} shares linked environments: ${on}`, (state) => {
+      const host = state.host(hub);
+      const settings = { ...host.serverConfig.settings, shareLinkedEnvironments: on };
+      host.serverConfig = { ...host.serverConfig, settings };
+      host.pushServerConfig({ version: 1, type: "settingsUpdated", payload: { settings } });
+    });
+  },
+
+  expectClientPairings(hub: HostRef, count: number): StoryStep {
+    return expectStep(`${count} client pairings asked of ${hub.environmentId}`, (state) => {
+      const asked = state
+        .host(hub)
+        .sockets.flatMap((socket) => socket.sentRequests(WS_METHODS.peerLinksPairClient));
+      expect(asked).toHaveLength(count);
+    });
+  },
+
   expectPairBlocked(
     ref: HostRef,
     options: {

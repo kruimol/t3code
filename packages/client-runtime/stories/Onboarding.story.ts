@@ -451,4 +451,37 @@ describe("Spec: Onboarding, Pairing, SSH, and Direct Pairing", () => {
       );
     },
   );
+
+  it.effect(
+    "connects to the machines a sharing hub links to, never to removed ones or while sharing is off",
+    () => {
+      const hub = Story.Host.define("env-hub", {
+        label: "Hub",
+        httpBaseUrl: "https://hub.example.test",
+      });
+      const linked = Story.Host.define("env-linked", {
+        label: "Linked",
+        httpBaseUrl: "https://linked.example.test",
+      });
+      return Story.make({ name: "adopt-linked-environments", hosts: [hub, linked] })(
+        Onboarding.linkFromHub(hub, linked),
+        Story.Client.pair(hub),
+        Story.Client.awaitConnected(hub, { minGeneration: 1 }),
+        Story.advance("10 seconds"),
+        Story.settle(12),
+        Connection.expectEntry(linked, { present: false }),
+        Onboarding.expectClientPairings(hub, 0),
+
+        Onboarding.shareLinkedEnvironments(hub, true),
+        Story.Client.awaitConnected(linked, { minGeneration: 1 }),
+        Onboarding.expectClientPairings(hub, 1),
+
+        Story.Client.remove(linked),
+        Story.Network.wakeup("application-active-long"),
+        Story.settle(12),
+        Connection.expectEntry(linked, { present: false }),
+        Onboarding.expectClientPairings(hub, 1),
+      );
+    },
+  );
 });

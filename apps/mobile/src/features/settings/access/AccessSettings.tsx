@@ -83,6 +83,7 @@ const ICONS: Record<AccessSettingId, AppSymbolName> = {
   approval: "checkmark.shield",
   tunnel: "globe",
   preview: "desktopcomputer",
+  linked: "link",
   activity: "bell.badge",
   webhooks: "tray.and.arrow.down",
 };

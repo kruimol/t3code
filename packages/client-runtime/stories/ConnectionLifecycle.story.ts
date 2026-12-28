@@ -962,6 +962,8 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
       initialCloudAccount: { accountId: "account-1" },
       hosts: [approvalBox],
     })(
+      // The first account check retries at once, which would restart the count.
+      Story.advance("10 seconds"),
       Story.Relay.linkHost(approvalBox),
       Connection.setOAuthTokenBehavior(approvalBox, {
         kind: "approval-pending",

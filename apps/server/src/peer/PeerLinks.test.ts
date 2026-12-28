@@ -545,6 +545,27 @@ it.effect("tells the agent to link again once the peer revokes the link or it ex
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+it("counts only addresses inside this machine's own NetBird network as NetBird", () => {
+  const address = (cidr: string, family: "IPv4" | "IPv6") => ({
+    address: cidr.split("/")[0]!,
+    cidr,
+    family,
+    netmask: "",
+    mac: "",
+    internal: false,
+    scopeid: 0,
+  });
+  const interfaces = {
+    eth0: [address("192.168.1.10/24", "IPv4")],
+    wt0: [address("100.66.210.131/16", "IPv4"), address("fd8c:cf8f:15a6:319b::1/64", "IPv6")],
+  };
+  const inside = ["100.66.3.4", "[fd8c:cf8f:15a6:319b::2]"];
+  const outside = ["100.67.3.4", "192.168.1.20", "[fd8c:cf8f:15a6:319c::2]", "pc.netbird.cloud"];
+  expect(inside.filter((host) => PeerLinks.isOnNetbird(host, interfaces))).toEqual(inside);
+  expect(outside.filter((host) => PeerLinks.isOnNetbird(host, interfaces))).toEqual([]);
+  expect(PeerLinks.isOnNetbird("100.66.3.4", { eth0: interfaces.eth0 })).toBe(false);
+});
+
 it.effect(
   "refuses to link itself, plain http off this machine and the tailnet, or a peer that cannot hold a linked agent to its limits",
   () =>

@@ -1781,6 +1781,15 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "share-linked-environments",
+    title: msg("Share linked machines"),
+    to: "/settings/access",
+    targetId: "access-settings",
+    searchTerms: [
+      msg("connect automatically pair devices phone hub new server linked environments"),
+    ],
+  },
+  {
     id: "connections-environment",
     title: msg("This machine"),
     to: "/settings/access",

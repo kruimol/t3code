@@ -1,3 +1,6 @@
+import * as NodeNet from "node:net";
+import * as NodeOS from "node:os";
+
 import {
   AuthMcpClientAccess,
   AuthMcpRegistrationError,
@@ -39,7 +42,11 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
-import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
+import {
+  isLocalLoopbackHost,
+  isTailnetHost,
+  normalizeHostname,
+} from "@t3tools/shared/hostClassification";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -178,9 +185,28 @@ const failStorage = (cause: unknown) =>
   );
 
 /**
+ * Whether traffic to `host` leaves through this machine's own NetBird interface, which encrypts it.
+ * Only literal addresses count: a name could resolve elsewhere later.
+ */
+export const isOnNetbird = (
+  host: string,
+  interfaces: ReturnType<typeof NodeOS.networkInterfaces> = NodeOS.networkInterfaces(),
+) => {
+  const address = normalizeHostname(host);
+  const family = NodeNet.isIPv6(address) ? "ipv6" : "ipv4";
+  const network = new NodeNet.BlockList();
+  for (const { address: own, cidr } of interfaces.wt0 ?? []) {
+    if (cidr === null) continue;
+    const ownFamily = NodeNet.isIPv6(own) ? "ipv6" : "ipv4";
+    network.addSubnet(own, Number(cidr.split("/")[1]), ownFamily);
+  }
+  return NodeNet.isIP(address) !== 0 && network.check(address, family);
+};
+
+/**
  * The base URL a peer is reached at, normalised to its origin. The pairing
  * code and then the link's token travel to it, so plain http is accepted only
- * where the network already encrypts: this machine, or a Tailscale address.
+ * where the network already encrypts: this machine, or a Tailscale or NetBird address.
  */
 const peerOrigin = (url: string) => {
   const parsed = URL.parse(url);
@@ -196,12 +222,13 @@ const peerOrigin = (url: string) => {
   if (
     parsed.protocol === "http:" &&
     !isLocalLoopbackHost(parsed.hostname) &&
-    !isTailnetHost(parsed.hostname)
+    !isTailnetHost(parsed.hostname) &&
+    !isOnNetbird(parsed.hostname)
   ) {
     return Effect.fail(
       new PeerLinkError({
         reason: "unreachable",
-        message: `${parsed.origin} is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale address.`,
+        message: `${parsed.origin} is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale or NetBird address.`,
       }),
     );
   }

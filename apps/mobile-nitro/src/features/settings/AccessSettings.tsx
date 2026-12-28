@@ -80,6 +80,7 @@ const ICONS: Record<AccessSettingId, string> = {
   approval: "checkmark.shield",
   tunnel: "globe",
   preview: "desktopcomputer",
+  linked: "link",
   activity: "bell.badge",
   webhooks: "tray.and.arrow.down",
 };
