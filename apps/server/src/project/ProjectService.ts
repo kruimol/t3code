@@ -996,6 +996,7 @@ export const make = Effect.gen(function* () {
           projectSettingsOverrides: {
             [projectId]: deletedProjectOverridePatch(projectSettingsOverrides[projectId]),
           },
+          projectCategories: { [projectId]: null },
         }),
       ),
       Effect.asVoid,

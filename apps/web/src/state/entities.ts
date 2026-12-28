@@ -1,3 +1,4 @@
+import type { ProjectCategoriesByEnvironment } from "@t3tools/client-runtime/state/project-grouping";
 import type * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
@@ -153,6 +154,20 @@ const projectOrganizationEnvironmentIdsAtom = Atom.make((get) => {
   const previous = Option.getOrNull(get.self<ReadonlySet<EnvironmentId>>());
   return previous !== null && sameEnvironmentIdSet(previous, next) ? previous : next;
 }).pipe(Atom.withLabel("web-project-organization-environment-ids"));
+
+const projectCategoriesAtom = Atom.make(
+  (get): ProjectCategoriesByEnvironment =>
+    new Map(
+      [...get(environmentPresentations.serverConfigsAtom)].map(([environmentId, config]) => [
+        environmentId,
+        config.settings.projectCategories,
+      ]),
+    ),
+).pipe(Atom.withLabel("web-project-categories"));
+
+export function useProjectCategories(): ProjectCategoriesByEnvironment {
+  return useAtomValue(projectCategoriesAtom);
+}
 
 /** Enabled environments whose server config has loaded; skips unrelated config pushes. */
 export function useServerConfigEnvironmentIds(): ReadonlySet<EnvironmentId> {

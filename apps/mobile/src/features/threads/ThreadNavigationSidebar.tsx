@@ -46,7 +46,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { useBarInset } from "../../components/ui/useBarInset";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
-import { useProjects } from "../../state/entities";
+import { useProjectCategories, useProjects } from "../../state/entities";
 import {
   searchThreadShellsAtom,
   steadyNavigationThreadShellsAtom,
@@ -84,6 +84,7 @@ import {
 } from "../home/home-list-filter-menu";
 import {
   buildHomeProjectScopes,
+  homeCategoryScopes,
   homeProjectDisplayNamesByKey,
   homeProjectIconFallbacksByKey,
   resolveHomeProjectFilterScope,
@@ -256,17 +257,29 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       ),
     [projects, options.selectedEnvironmentId, options.projectGroupingMode, messages],
   );
-  const projectFilterOptions = pickableProjectGroups(
-    sortHomeProjectScopes({
-      scopes: projectScopes,
-      threads,
-      pendingTasks: [],
-      projectSortOrder: "updated_at",
-    }),
-  ).map((scope) => ({
-    key: scope.key,
-    label: scope.title,
-  }));
+  const projectCategories = useProjectCategories();
+  const categoryScopes = useMemo(
+    () => homeCategoryScopes(projectScopes, projectCategories),
+    [projectScopes, projectCategories],
+  );
+  const projectFilterOptions = [
+    ...categoryScopes.map((scope) => ({
+      key: scope.key,
+      label: scope.title,
+      icon: "tag" as const,
+    })),
+    ...pickableProjectGroups(
+      sortHomeProjectScopes({
+        scopes: projectScopes,
+        threads,
+        pendingTasks: [],
+        projectSortOrder: "updated_at",
+      }),
+    ).map((scope) => ({
+      key: scope.key,
+      label: scope.title,
+    })),
+  ];
   const projectIconFallbacksByKey = useMemo(
     () => homeProjectIconFallbacksByKey(projectScopes),
     [projectScopes],
@@ -275,7 +288,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     () => homeProjectDisplayNamesByKey(projects, projectScopes),
     [projects, projectScopes],
   );
-  const selectedProjectScope = resolveHomeProjectFilterScope(projectScopes, projects, options);
+  const selectedProjectScope = resolveHomeProjectFilterScope(
+    [...categoryScopes, ...projectScopes],
+    projects,
+    options,
+  );
   // This map reaches LegendList's extraData, which re-renders every row whenever it changes
   // identity; the hook keeps it stable.
   const {

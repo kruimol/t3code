@@ -453,6 +453,7 @@ export function applyServerSettingsPatch(
     sourceControlHosts: sourceControlHostsPatch,
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
+    projectCategories: projectCategoriesPatch,
     mcpServers: mcpServersPatch,
     removeProjectMcpServer,
     setProjectMcpServer: projectMcpServer,
@@ -732,6 +733,14 @@ export function applyServerSettingsPatch(
           usageModelAliases: mergeSettingsEntries(
             current.usageModelAliases,
             usageModelAliasesPatch,
+          ),
+        }
+      : {}),
+    ...(projectCategoriesPatch !== undefined
+      ? {
+          projectCategories: mergeSettingsEntries(
+            current.projectCategories,
+            projectCategoriesPatch,
           ),
         }
       : {}),

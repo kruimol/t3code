@@ -81,6 +81,7 @@ export function ThreadListFilters(props: {
           ...props.projects.map((project) => ({
             id: JSON.stringify(project.key),
             title: project.label,
+            ...(project.icon ? { image: project.icon } : {}),
             state: project.key === props.selectedProjectKey ? ("on" as const) : ("off" as const),
           })),
         ]}

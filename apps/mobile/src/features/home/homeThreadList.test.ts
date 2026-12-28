@@ -6,8 +6,13 @@ import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchem
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildHomeProjectScopes } from "./homeThreadList";
+import {
+  buildHomeProjectScopes,
+  homeCategoryScopes,
+  resolveHomeProjectFilterScope,
+} from "./homeThreadList";
 import { makeThreadShellFixture } from "../../test-fixtures";
+import { buildBoringProjectFolderScopes } from "@t3tools/client-runtime/state/home-project-scopes";
 import { buildThreadListItems } from "@t3tools/client-runtime/state/thread-list";
 
 function makeProject(
@@ -144,5 +149,52 @@ describe("home project scopes", () => {
         projectGroupingMode: "repository",
       }),
     ).toHaveLength(2);
+  });
+
+  it("filters by a saved category, follows its projects, and shows all once it is gone", () => {
+    const environmentId = EnvironmentId.make("local");
+    const projects = ["thesis", "course", "shop"].map((id) =>
+      makeProject({ environmentId, id: ProjectId.make(id), title: id }),
+    );
+    const scopes = buildHomeProjectScopes({
+      projects,
+      environmentId: null,
+      projectGroupingMode: "separate",
+    });
+    const filter = (selectedProjectKey: string | null, names: Record<string, string>) =>
+      resolveHomeProjectFilterScope(
+        [...homeCategoryScopes(scopes, new Map([[environmentId, names]])), ...scopes],
+        projects,
+        { selectedProjectKey, projectGroupingMode: "separate" },
+      );
+    const saved = homeCategoryScopes(scopes, new Map([[environmentId, { thesis: "School" }]]))[0]!
+      .key;
+    const school = filter(saved, { thesis: "School", course: "school", shop: "Work" });
+    expect(school?.title).toBe("School");
+    expect(school?.projectRefs.map((ref) => ref.projectId)).toEqual(["thesis", "course"]);
+    // The first project now spells it differently; the saved filter still finds it.
+    expect(filter(saved, { thesis: "SCHOOL" })?.title).toBe("SCHOOL");
+    expect(filter(saved, { shop: "Work" })).toBeNull();
+  });
+
+  it("keeps one folder per project when a category is selected", () => {
+    const environmentId = EnvironmentId.make("local");
+    const projects = ["thesis", "course", "shop"].map((id) =>
+      makeProject({ environmentId, id: ProjectId.make(id), title: id }),
+    );
+    const projectScopes = buildHomeProjectScopes({
+      projects,
+      environmentId: null,
+      projectGroupingMode: "separate",
+    });
+    const filterScope = homeCategoryScopes(
+      projectScopes,
+      new Map([[environmentId, { thesis: "School", course: "School" }]]),
+    )[0]!;
+    expect(
+      buildBoringProjectFolderScopes({ projectScopes, threads: [], filterScope })
+        .map((scope) => scope.title)
+        .sort(),
+    ).toEqual(["course", "thesis"]);
   });
 });

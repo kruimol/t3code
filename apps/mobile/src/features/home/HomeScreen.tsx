@@ -117,11 +117,13 @@ import {
   useThreadListShelfAnchor,
   type ThreadListShelfSpacerItem,
 } from "../threads/thread-list-shelf-anchor";
+import { useProjectCategories } from "../../state/entities";
 import { useThreadListScrollAnchor } from "../threads/thread-list-scroll-anchor";
 import { useThreadListShelfPreferences } from "../threads/use-thread-list-shelf-preferences";
 import type { HomeListFilterMenuEnvironment } from "./home-list-filter-menu";
 import {
   buildHomeProjectScopes,
+  homeCategoryScopes,
   homeProjectDisplayNamesByKey,
   homeProjectIconFallbacksByKey,
   findHomeProjectScope,
@@ -416,6 +418,11 @@ export function HomeScreen(props: HomeScreenProps) {
       ),
     [projects, selectedEnvironmentId, projectGroupingMode, m],
   );
+  const projectCategories = useProjectCategories();
+  const categoryScopes = useMemo(
+    () => homeCategoryScopes(projectScopes, projectCategories),
+    [projectScopes, projectCategories],
+  );
   const projectIconFallbacksByKey = useMemo(
     () => homeProjectIconFallbacksByKey(projectScopes),
     [projectScopes],
@@ -431,7 +438,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const projectScopeKey = props.selectedProjectKey;
   // An archived project's filter reads as all projects, matching the filter menu.
   const scopedProjectGroup = findHomeProjectScope(
-    pickableProjectGroups(projectScopes),
+    [...categoryScopes, ...pickableProjectGroups(projectScopes)],
     projectScopeKey,
   );
   const projectDisplayNameByKey = useMemo(
@@ -1056,17 +1063,24 @@ export function HomeScreen(props: HomeScreenProps) {
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}
           environments={props.environments}
-          projects={pickableProjectGroups(
-            sortHomeProjectScopes({
-              scopes: projectScopes,
-              threads: props.threads,
-              pendingTasks: [],
-              projectSortOrder: "updated_at",
-            }),
-          ).map((scope) => ({
-            key: scope.key,
-            label: scope.title,
-          }))}
+          projects={[
+            ...categoryScopes.map((scope) => ({
+              key: scope.key,
+              label: scope.title,
+              icon: "tag" as const,
+            })),
+            ...pickableProjectGroups(
+              sortHomeProjectScopes({
+                scopes: projectScopes,
+                threads: props.threads,
+                pendingTasks: [],
+                projectSortOrder: "updated_at",
+              }),
+            ).map((scope) => ({
+              key: scope.key,
+              label: scope.title,
+            })),
+          ]}
           selectedEnvironmentId={props.selectedEnvironmentId}
           selectedProjectKey={props.selectedProjectKey}
           onEnvironmentChange={props.onEnvironmentChange}

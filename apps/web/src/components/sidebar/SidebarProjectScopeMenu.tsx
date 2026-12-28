@@ -1,10 +1,20 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
-import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
+import {
+  groupIconFallbacks,
+  projectCategories,
+} from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { part, plural, T, useGT } from "gt-react";
-import { CheckIcon, FolderIcon, FolderPlusIcon, ListFilterIcon, SettingsIcon } from "lucide-react";
+import {
+  CheckIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  ListFilterIcon,
+  SettingsIcon,
+  TagIcon,
+} from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -19,6 +29,7 @@ import { useOrderWhileOpen } from "~/hooks/useOrderWhileOpen";
 import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { shortcutLabelForCommand } from "~/keybindings";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
+import { useProjectCategories } from "~/state/entities";
 import { textDirection } from "~/textDirection";
 import { SidebarEnvironmentFilter } from "./SidebarEnvironmentFilter";
 import { ProjectRowActions } from "../ProjectComboboxRow";
@@ -40,6 +51,7 @@ import { TooltipScrollDismissArea } from "../ui/tooltip";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 
 const ALL_PROJECTS_SCOPE_VALUE = "all";
+const CATEGORY_SCOPE_PREFIX = "category:";
 
 const EMPTY_PROJECT_GROUP_MAP: ReadonlyMap<string, SidebarProjectSnapshot> = new Map();
 const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
@@ -136,6 +148,11 @@ export function SidebarProjectScopeMenu({
   const baseFilter = ComboboxPrimitive.useFilter();
   const { canPinProjectGroup, toggleProjectGroupPin } = useProjectPin();
   const combobox = useVirtualizedCombobox();
+  const categoryByScopeKey = new Map<string, ReturnType<typeof projectCategories>[number]>(
+    projectCategories(scopeGroups, useProjectCategories()).map(
+      (category) => [`${CATEGORY_SCOPE_PREFIX}${category.name}`, category] as const,
+    ),
+  );
   // Safari may click after Ctrl+click opens settings; suppress that selection until the picker reopens.
   const suppressNextScopeChangeRef = useRef(false);
 
@@ -144,6 +161,7 @@ export function SidebarProjectScopeMenu({
   const baseKeys: readonly string[] = [
     ADD_PROJECT_SCOPE_ITEM_VALUE,
     ALL_PROJECTS_SCOPE_VALUE,
+    ...categoryByScopeKey.keys(),
     ...scopeGroups.map((project) => project.projectKey),
   ];
   const projectGroupByScopeKey: ReadonlyMap<string, SidebarProjectSnapshot> = hasPopupContent
@@ -166,6 +184,12 @@ export function SidebarProjectScopeMenu({
   const initialSelectedIndex =
     hasPopupContent && projectScopeKeys.length > 0 ? orderedKeys.indexOf(projectScopeKeys[0]!) : -1;
 
+  const labelForKey = (key: string) => {
+    if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) return gt`Add project`;
+    if (key === ALL_PROJECTS_SCOPE_VALUE) return gt`All projects`;
+    return categoryByScopeKey.get(key)?.name ?? projectGroupByScopeKey.get(key)?.displayName ?? key;
+  };
+
   const normalizedQuery = hasPopupContent ? menuState.query.trim().normalize("NFC") : "";
   const filteredKeys: readonly string[] =
     !hasPopupContent || normalizedQuery.length === 0
@@ -174,18 +198,8 @@ export function SidebarProjectScopeMenu({
           if (key === ALL_PROJECTS_SCOPE_VALUE || key === ADD_PROJECT_SCOPE_ITEM_VALUE) {
             return false;
           }
-          const project = projectGroupByScopeKey.get(key);
-          return (
-            project !== undefined &&
-            baseFilter.contains(project.displayName.normalize("NFC"), normalizedQuery)
-          );
+          return baseFilter.contains(labelForKey(key).normalize("NFC"), normalizedQuery);
         });
-
-  const labelForKey = (key: string) => {
-    if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) return gt`Add project`;
-    if (key === ALL_PROJECTS_SCOPE_VALUE) return gt`All projects`;
-    return projectGroupByScopeKey.get(key)?.displayName ?? key;
-  };
 
   const pinShortcutLabel = hasPopupContent
     ? shortcutLabelForCommand(keybindings, "thread.pin")
@@ -212,7 +226,7 @@ export function SidebarProjectScopeMenu({
     if (key === ALL_PROJECTS_SCOPE_VALUE) {
       onSetProjectScopeKeys([]);
     } else {
-      onSetProjectScopeKeys([key]);
+      onSetProjectScopeKeys(categoryByScopeKey.get(key)?.projectKeys ?? [key]);
     }
   };
 
@@ -256,8 +270,7 @@ export function SidebarProjectScopeMenu({
         }
         if (!key) return;
         if (
-          key !== ADD_PROJECT_SCOPE_ITEM_VALUE &&
-          key !== ALL_PROJECTS_SCOPE_VALUE &&
+          projectGroupByScopeKey.has(key) &&
           eventDetails.event instanceof MouseEvent &&
           eventDetails.event.shiftKey
         ) {
@@ -402,9 +415,13 @@ export function SidebarProjectScopeMenu({
               );
             }
             const project = projectGroupByScopeKey.get(key) ?? null;
+            const category = categoryByScopeKey.get(key);
             const isSelected = project
               ? projectScopeKeySet.has(key)
-              : projectScopeKeys.length === 0;
+              : category
+                ? category.projectKeys.length === projectScopeKeySet.size &&
+                  category.projectKeys.every((projectKey) => projectScopeKeySet.has(projectKey))
+                : projectScopeKeys.length === 0;
             return (
               <ComboboxItem
                 key={key}
@@ -428,13 +445,15 @@ export function SidebarProjectScopeMenu({
                       className="size-4 shrink-0"
                       defer
                     />
+                  ) : category ? (
+                    <TagIcon className="size-4 shrink-0" />
                   ) : (
                     <FolderIcon className="size-4 shrink-0" />
                   )}
                 </ProjectScopeRowIcon>
                 <span
                   className="min-w-0 truncate text-sm"
-                  dir={project ? textDirection(label) : undefined}
+                  dir={project || category ? textDirection(label) : undefined}
                 >
                   {label}
                 </span>
@@ -474,7 +493,7 @@ export function SidebarProjectScopeMenu({
                     }
                   />
                 ) : (
-                  // Keeps "All projects" as tall as the project rows.
+                  // Keeps "All projects" and categories as tall as the project rows.
                   <span className="ml-auto size-7 shrink-0 sm:size-6" />
                 )}
               </ComboboxItem>

@@ -1,5 +1,5 @@
 import { scopedProjectKey, scopeProjectRef } from "../environment/scoped.ts";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   repositoryGroupingDisplayNameOf,
   repositoryGroupingKeyOf,
@@ -677,4 +677,42 @@ export function resolveProjectDisplayTitle(
     return project.title;
   }
   return singleGroupRenameTitle(target.logicalKey, groupMembers) ?? project.title;
+}
+
+export type ProjectCategoriesByEnvironment = ReadonlyMap<
+  EnvironmentId,
+  Readonly<Record<ProjectId, string>>
+>;
+
+type CategorizedProjectMember = { readonly environmentId: EnvironmentId; readonly id: ProjectId };
+
+/** The category of a project group: the first one set on any of its checkouts. */
+export function projectGroupCategory(
+  members: ReadonlyArray<CategorizedProjectMember>,
+  categories: ProjectCategoriesByEnvironment,
+): string | null {
+  for (const member of members) {
+    const category = categories.get(member.environmentId)?.[member.id];
+    if (category !== undefined) return category;
+  }
+  return null;
+}
+
+/** The categories in use by name, ignoring case, each with the project groups in it. */
+export function projectCategories(
+  groups: ReadonlyArray<{
+    readonly projectKey: string;
+    readonly memberProjects: ReadonlyArray<CategorizedProjectMember>;
+  }>,
+  categories: ProjectCategoriesByEnvironment,
+): ReadonlyArray<{ readonly name: string; readonly projectKeys: ReadonlyArray<string> }> {
+  const byName = new Map<string, { name: string; projectKeys: string[] }>();
+  for (const group of groups) {
+    const name = projectGroupCategory(group.memberProjects, categories);
+    if (name === null) continue;
+    const category = byName.get(name.toLowerCase());
+    if (category) category.projectKeys.push(group.projectKey);
+    else byName.set(name.toLowerCase(), { name, projectKeys: [group.projectKey] });
+  }
+  return [...byName.values()].sort((left, right) => left.name.localeCompare(right.name));
 }

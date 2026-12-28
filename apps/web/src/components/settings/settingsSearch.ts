@@ -336,6 +336,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/projects",
     searchTerms: [
       msg("Project icon"),
+      msg("Category"),
       msg("Checkouts"),
       msg("Pin"),
       msg("Pinned projects come first in project pickers."),

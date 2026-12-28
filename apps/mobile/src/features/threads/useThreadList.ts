@@ -438,7 +438,7 @@ export function useThreadListProjectFolders(input: {
   const [showAllKeys, setShowAllKeys] = useState<ReadonlySet<string>>(() => new Set());
   const scopeByKey = useMemo(() => {
     if (!enabled) return EMPTY_PROJECT_SCOPES;
-    const scopes = filterScope !== null ? [filterScope] : projectScopes;
+    const scopes = filterScope !== null ? (filterScope.members ?? [filterScope]) : projectScopes;
     return new Map(scopes.map((scope) => [scope.key, scope] as const));
   }, [enabled, projectScopes, filterScope]);
   const projectFolders = useMemo((): ThreadListProjectFolders | null => {

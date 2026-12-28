@@ -13,6 +13,8 @@ import {
   buildProjectGroups,
   memberIconFallbacks,
   pickableProjectGroups,
+  projectCategories,
+  type ProjectCategoriesByEnvironment,
   projectDisplayNamesByKey,
   resolveScratchProjectScopeKey,
 } from "./projectGrouping.ts";
@@ -29,6 +31,8 @@ export interface HomeProjectScope {
   readonly projectRefs: ReadonlyArray<ScopedProjectRef>;
   readonly pinned: boolean;
   readonly archived: boolean;
+  /** The project scopes a category covers; absent on a project's own scope. */
+  readonly members?: ReadonlyArray<HomeProjectScope>;
 }
 
 const projectKey = (environmentId: EnvironmentId, projectId: ProjectId) =>
@@ -75,6 +79,32 @@ export function buildHomeProjectScopes(
       projectRefs: group.memberProjectRefs,
       pinned: group.pinned,
       archived: group.archived,
+    };
+  });
+}
+
+/** One filter choice per category in use, covering every open project in it. */
+export function homeCategoryScopes(
+  scopes: ReadonlyArray<HomeProjectScope>,
+  categories: ProjectCategoriesByEnvironment,
+): ReadonlyArray<HomeProjectScope> {
+  const open = pickableProjectGroups(scopes);
+  const scopeByKey = new Map(open.map((scope) => [scope.key, scope]));
+  return projectCategories(
+    open.map((scope) => ({ projectKey: scope.key, memberProjects: scope.projects })),
+    categories,
+  ).map(({ name, projectKeys }) => {
+    const members = projectKeys.map((key) => scopeByKey.get(key)!);
+    return {
+      // Names match ignoring case, so a saved filter must too.
+      key: `category:${name.toLowerCase()}`,
+      title: name,
+      representative: members[0]!.representative,
+      projects: members.flatMap((scope) => scope.projects),
+      projectRefs: members.flatMap((scope) => scope.projectRefs),
+      pinned: false,
+      archived: false,
+      members,
     };
   });
 }
@@ -241,9 +271,10 @@ export function buildBoringProjectFolderScopes(input: {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly filterScope: HomeProjectScope | null;
 }): ReadonlyArray<HomeProjectScope> {
-  if (input.filterScope !== null) return [input.filterScope];
+  const members = input.filterScope?.members;
+  if (input.filterScope !== null && members === undefined) return [input.filterScope];
   const sorted = sortHomeProjectScopes({
-    scopes: input.projectScopes,
+    scopes: members ?? input.projectScopes,
     threads: input.threads,
     pendingTasks: [],
     projectSortOrder: "updated_at",

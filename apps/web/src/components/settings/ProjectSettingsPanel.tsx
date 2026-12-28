@@ -41,6 +41,7 @@ import {
   ProjectFaviconPickerDialog,
 } from "./ProjectFaviconPickerDialog";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
+import { ProjectCategorySetting } from "./ProjectCategorySetting";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ProjectRepositoriesSettings } from "./ProjectRepositoriesSettings";
 import { ProjectWorktreeLayoutSettings } from "./ProjectWorktreeLayoutSettings";
@@ -570,6 +571,7 @@ function ProjectDetail({
               </div>
             }
           />
+          {group.isScratch ? null : <ProjectCategorySetting members={group.memberProjects} />}
           {canOrganize ? (
             <>
               <SettingsRow

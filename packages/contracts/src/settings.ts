@@ -1541,6 +1541,8 @@ export function codexMcpToolApprovalKey(approval: CodexMcpToolApproval): string 
   return JSON.stringify([approval.projectId, approval.instanceId, approval.server, approval.tool]);
 }
 
+export const PROJECT_CATEGORY_MAX_LENGTH = 64;
+
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1837,6 +1839,10 @@ export const ServerSettings = Schema.Struct({
   disabledSkills: DisabledSkills.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** Skills and rules linked into every installed agent. */
   skillSync: SkillSyncSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  /** One category name per project, such as "Work". Clients list the names in use. */
+  projectCategories: Schema.Record(ProjectId, TrimmedNonEmptyString).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
 });
 export type ServerSettings = typeof ServerSettings.Type;
 
@@ -2569,6 +2575,13 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   disabledSkills: Schema.optionalKey(DisabledSkills),
   skillSync: Schema.optionalKey(SkillSyncSettingsPatch),
+  /** Each entry sets one project's category; `null` removes it. */
+  projectCategories: Schema.optionalKey(
+    Schema.Record(
+      ProjectId,
+      Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(PROJECT_CATEGORY_MAX_LENGTH))),
+    ),
+  ),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 

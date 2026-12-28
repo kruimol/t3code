@@ -13,6 +13,7 @@ import {
   derivePhysicalProjectKey,
   isRepositoryRootProject,
   isSubfolderOfRepositoryGroup,
+  projectCategories,
   resolveGroupDefaultProject,
   resolveScratchProjectScopeKey,
   type ProjectGroupingSettings,
@@ -451,5 +452,42 @@ describe("project pins and archives", () => {
     const partial = group({ ...local, pinnedAt: at, archivedAt: at }, other);
     expect(partial).toMatchObject({ pinned: true, archived: false });
     expect(group({ ...local, archivedAt: at }, { ...other, archivedAt: at }).archived).toBe(true);
+  });
+});
+
+describe("project categories", () => {
+  const remote = EnvironmentId.make("remote");
+  const group = (projectKey: string, ...environmentIds: EnvironmentId[]) => ({
+    projectKey,
+    memberProjects: environmentIds.map((id) => ({
+      environmentId: id,
+      id: ProjectId.make(projectKey),
+    })),
+  });
+
+  it("lists each category once with its projects, whatever its casing or machine", () => {
+    const categories = projectCategories(
+      [
+        group("thesis", environmentId),
+        group("shop", environmentId),
+        group("loose", environmentId),
+        group("course", environmentId, remote),
+      ],
+      new Map([
+        [
+          environmentId,
+          {
+            [ProjectId.make("thesis")]: "School",
+            [ProjectId.make("shop")]: "Work",
+            [ProjectId.make("deleted")]: "Private",
+          },
+        ],
+        [remote, { [ProjectId.make("course")]: "school" }],
+      ]),
+    );
+    expect(categories).toEqual([
+      { name: "School", projectKeys: ["thesis", "course"] },
+      { name: "Work", projectKeys: ["shop"] },
+    ]);
   });
 });

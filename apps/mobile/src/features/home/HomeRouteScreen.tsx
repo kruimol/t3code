@@ -17,7 +17,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-selection";
 import { useRememberThreadSearch } from "./useThreadSearchHistory";
 
-import { useProjects } from "../../state/entities";
+import { useProjectCategories, useProjects } from "../../state/entities";
 import { readNewThreadProject } from "../../state/new-thread-project";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import {
@@ -41,6 +41,7 @@ import {
 } from "./home-route-visibility";
 import {
   buildHomeProjectScopes,
+  homeCategoryScopes,
   resolveHomeProjectFilterScope,
   sortHomeProjectScopes,
 } from "./homeThreadList";
@@ -170,9 +171,19 @@ export function HomeRouteScreen() {
       ),
     [listOptions.projectGroupingMode, projects, selectedEnvironmentId, m],
   );
+  const projectCategories = useProjectCategories();
+  const categoryScopes = useMemo(
+    () => homeCategoryScopes(projectScopes, projectCategories),
+    [projectScopes, projectCategories],
+  );
   const projectFilterOptions = useMemo(
-    () =>
-      pickableProjectGroups(
+    () => [
+      ...categoryScopes.map((scope) => ({
+        key: scope.key,
+        label: scope.title,
+        icon: "tag" as const,
+      })),
+      ...pickableProjectGroups(
         sortHomeProjectScopes({
           scopes: projectScopes,
           threads,
@@ -183,10 +194,12 @@ export function HomeRouteScreen() {
         key: scope.key,
         label: scope.title,
       })),
-    [projectScopes, threads],
+    ],
+    [categoryScopes, projectScopes, threads],
   );
   const selectedProjectKey =
-    resolveHomeProjectFilterScope(projectScopes, projects, listOptions)?.key ?? null;
+    resolveHomeProjectFilterScope([...categoryScopes, ...projectScopes], projects, listOptions)
+      ?.key ?? null;
   const selectionResetKey = `${selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${searchQuery.trim()}`;
   const [lastSelectionResetKey, setLastSelectionResetKey] = useState(selectionResetKey);
   const resetSelection = lastSelectionResetKey !== selectionResetKey;

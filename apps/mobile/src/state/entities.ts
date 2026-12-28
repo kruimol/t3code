@@ -12,6 +12,7 @@ import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/envir
 import { allowsPreviewTunnel } from "@t3tools/contracts/managedPolicy";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { ProjectCategoriesByEnvironment } from "@t3tools/client-runtime/state/project-grouping";
 import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
 import {
   guessThreadLinkRef,
@@ -21,6 +22,7 @@ import {
   type ThreadLink,
 } from "@t3tools/shared/threadLinks";
 import { relabelThreadLinks } from "@t3tools/shared/threadLinksCopy";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -273,6 +275,26 @@ export function useEnvironmentPreviewTunnelOff(environmentId: EnvironmentId | nu
 
 export function useServerConfigs(): ReadonlyMap<EnvironmentId, ServerConfig> {
   return useAtomValue(environmentServerConfigsAtom);
+}
+
+const projectCategoriesAtom = Atom.make((get): ProjectCategoriesByEnvironment => {
+  const next: ProjectCategoriesByEnvironment = new Map(
+    [...get(environmentServerConfigsAtom)].map(([environmentId, config]) => [
+      environmentId,
+      config.settings.projectCategories,
+    ]),
+  );
+  // Thread lists filter on these, so an unrelated config push must not rebuild them.
+  const previous = Option.getOrNull(get.self<ProjectCategoriesByEnvironment>());
+  return previous !== null &&
+    previous.size === next.size &&
+    [...next].every(([environmentId, categories]) => previous.get(environmentId) === categories)
+    ? previous
+    : next;
+}).pipe(Atom.withLabel("mobile-project-categories"));
+
+export function useProjectCategories(): ProjectCategoriesByEnvironment {
+  return useAtomValue(projectCategoriesAtom);
 }
 
 const selectReportedModelSelection = (thread: EnvironmentThread | null) =>

@@ -19,6 +19,13 @@ Use the **"Applying settings for …"** selector at the top of Settings (web/des
 - **Archive**: Archive finished projects in **Settings → Projects** (mobile: **Settings → Projects → Organize**). Archived projects leave pickers while keeping their threads, settings, and files; unarchive anytime from Settings.
 - Pinning or archiving a project that exists on multiple machines requires all of those machines to be connected.
 
+## Project categories
+
+Give a project a **Category** such as School or Work in **Settings → Projects**. Categories in use are listed at the top of the sidebar's **Projects** menu, and in the **Project** filter of the mobile app; choose one to show only its projects.
+
+- Clear the field to take a project out of its category. A category disappears when no project uses it.
+- On web and desktop, choosing a category selects the projects in it at that moment. After you add a project to the category, choose it again. The mobile app follows the category by itself.
+
 ## Project icons and multi-repo projects
 
 - **Icons**: In **Settings → Projects**, set an icon, emoji, monogram, or image (applies across checkouts). Without one, T3 Code generates a two-character monogram (or single CJK character) from the project name.

@@ -98,6 +98,21 @@ describe("serverSettings helpers", () => {
     expect([on.idleCompaction, on.compactIdleThreads]).toEqual(["beforeCacheExpires", true]);
   });
 
+  it("sets and clears one project's category without touching the others", () => {
+    const school = ProjectId.make("school-project");
+    const work = ProjectId.make("work-project");
+    const both = applyServerSettingsPatch(
+      applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+        projectCategories: { [school]: "School" },
+      }),
+      { projectCategories: { [work]: "Work" } },
+    );
+    expect(both.projectCategories).toEqual({ [school]: "School", [work]: "Work" });
+    expect(
+      applyServerSettingsPatch(both, { projectCategories: { [school]: null } }).projectCategories,
+    ).toEqual({ [work]: "Work" });
+  });
+
   it("changes a cleanup rule without replacing the machine's other rules", () => {
     const enabled = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       storageCleanup: { worktreeAfterDays: 8, worktreeOnMerge: true, logsAfterDays: 30 },
