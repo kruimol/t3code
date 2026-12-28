@@ -1,0 +1,72 @@
+name: Fork Android APK
+
+# Builds this fork's Android app, signed with the fork owner's key. Setup and use:
+# docs/operations/custom-build.md. workflow_dispatch only shows once this file is on the
+# default branch, so an android-* tag starts a build from any branch.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["android-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: APK
+    if: github.repository != 'pingdotgg/t3code'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      APP_VARIANT: preview
+      # An official over-the-air update would replace this fork's screens.
+      T3CODE_MOBILE_UPDATES_ENABLED: "0"
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
+
+      - name: Setup Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build
+        working-directory: apps/mobile
+        run: |
+          vp exec expo prebuild --clean --platform android --no-install
+          cd android
+          ./gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+
+      # Gradle signs with Expo's public debug key. Replacing that signature here keeps the
+      # real key away from the dependency code that runs during the build.
+      - name: Sign
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Set the ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD secrets first; see docs/operations/custom-build.md."
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$keystore"' EXIT
+          (umask 077 && printf '%s' "$ANDROID_KEYSTORE" | base64 -d > "$keystore")
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          "$apksigner" sign --ks "$keystore" --ks-type PKCS12 --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --out "$RUNNER_TEMP/t3code-fork.apk" \
+            apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          "$apksigner" verify --print-certs "$RUNNER_TEMP/t3code-fork.apk"
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/t3code-fork.apk
+          archive: false
+          if-no-files-found: error

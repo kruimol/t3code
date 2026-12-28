@@ -55,6 +55,38 @@ tar -xzf "$env:TEMP\t3-web.tgz" -C $dir
 Once per PC: press **Alt** in the app, choose **View → Use Custom Frontend…** and pick that folder.
 **View → Restore Bundled Frontend** goes back. See [custom frontends](../user/custom-frontends.md).
 
+## Build the Android app
+
+GitHub builds the APK (`.github/workflows/fork-android-apk.yml`). It installs as **T3 Code Preview**,
+next to the official app. It gets no push notifications and can't use T3 Connect: pair it with your
+server's own address or its Tailscale address.
+
+Once, create a signing key and store it as repository secrets. Run this in a terminal, not in a T3
+Code thread, and choose a password when asked:
+
+```sh
+openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj /CN=t3code -keyout - |
+  openssl pkcs12 -export -name t3code -out ~/t3code-android.p12
+chmod 600 ~/t3code-android.p12
+base64 -w0 ~/t3code-android.p12 | gh secret set ANDROID_KEYSTORE --repo OWNER/t3code
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo OWNER/t3code
+```
+
+Keep a copy of the file and its password somewhere safe. Android only updates an app signed with the
+same key; without it you must uninstall first and pair again. Forks start with Actions off, so also
+turn them on in the fork's **Actions** tab.
+
+For each build, push your commits, then a new `android-*` tag:
+
+```sh
+git tag android-1 && git push origin android-1
+```
+
+When the run in the **Actions** tab is done, open it on the phone while signed in to GitHub, download
+`t3code-fork.apk` under **Artifacts**, and open it. Android asks once to allow installs from the
+browser. The repository is public, so any signed-in GitHub user can download the APK; it holds no
+server address or login.
+
 ## Take a new upstream release
 
 Don't use the **Update** button for this server: it installs the official build, which the service
