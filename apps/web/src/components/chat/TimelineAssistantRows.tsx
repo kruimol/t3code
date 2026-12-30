@@ -7,7 +7,11 @@ import {
   readAloudHighlightRoot,
 } from "../../speech/readAloudHighlight";
 import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsights";
-import { MessageId, type TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { MessageId, type RunId, type TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { useAtomValue } from "@effect/atom-react";
+import { formatRunLengthSuffix } from "@t3tools/client-runtime/state/thread-run-labels";
+import { environmentThreadDetails } from "../../state/threads";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   agentDelegateWorktrees,
@@ -323,9 +327,17 @@ function AssistantMessageMeta({
           label={formatChatTimestampTooltip(message.updatedAt, ctx.timestampFormat, m)}
         >
           {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
+          {ctx.threadRef ? <RunLength threadRef={ctx.threadRef} runId={message.runId} /> : null}
         </SharedTooltipTrigger>
       )}
     </div>
+  );
+}
+
+function RunLength({ threadRef, runId }: { threadRef: ScopedThreadRef; runId: RunId | null }) {
+  const m = useMessages();
+  return useAtomValue(environmentThreadDetails.quietThreadAtom(threadRef), (thread) =>
+    formatRunLengthSuffix(thread?.projection.runs, runId, m),
   );
 }
 

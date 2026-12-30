@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { mSource, type M } from "gt-i18n";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -358,6 +358,14 @@ describe("buildThreadListRowItems time labels", () => {
   it("reads the clock and the shell's status on every build", () => {
     vi.useFakeTimers({ now: Date.parse(NOW) });
     const ago = (clock: string) => `2026-06-01T${clock}:00.000Z`;
+    const run = (start: string, end: string) => ({
+      runId: RunId.make("run-timed"),
+      status: "completed" as const,
+      requestedAt: ago(start),
+      startedAt: ago(start),
+      completedAt: ago(end),
+      assistantMessageId: null,
+    });
     const thread = {
       ...settledOther!,
       latestRun: null,
@@ -390,8 +398,10 @@ describe("buildThreadListRowItems time labels", () => {
         row(thread, { variant: "slim", snoozed: true }),
         row(thread, { wokeAt: ago("23:59") }),
         row({ ...thread, updatedAt: "", createdAt: "bad" }),
+        row({ ...thread, latestRun: run("23:50", "23:55") }, { variant: "slim", snoozed: true }),
+        row({ ...thread, latestRun: run("23:52", "23:55") }, { variant: "slim", snoozed: true }),
       ]),
-    ).toEqual(["5m", "1h", "5m", "", ""]);
+    ).toEqual(["5m", "1h", "5m", "", "", "5m ago · 5m", "5m ago · 3m"]);
 
     vi.setSystemTime(Date.parse(NOW) + 60_000);
     expect(labels([row(thread)])).toEqual(["6m"]);

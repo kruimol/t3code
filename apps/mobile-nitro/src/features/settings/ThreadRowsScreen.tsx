@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
+import { formatThreadTimeLabel } from "@t3tools/client-runtime/state/thread-run-labels";
 import {
   changeThreadSwipe,
   hasDefaultThreadSwipes,
@@ -431,8 +431,9 @@ export function ThreadRowsScreen() {
                     wokeAt: sample.wokeAt,
                     pinned: sample.pinned,
                     hasQueuedMessages: false,
-                    timeLabel: formatCompactRelativeTime(
+                    timeLabel: formatThreadTimeLabel(
                       resolveThreadActivityTimestamp(sample.thread) ?? sample.thread.createdAt,
+                      sample.thread.latestRun,
                       m,
                       previewNow,
                     ),

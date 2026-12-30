@@ -30,6 +30,11 @@ import {
   resolveThreadProviderStack,
   workingDurationShownMs,
 } from "@t3tools/client-runtime/state/models";
+import {
+  formatThreadTimeLabel,
+  resolveLastRunDurationMs,
+  resolveWorkingWord,
+} from "@t3tools/client-runtime/state/thread-run-labels";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
@@ -89,7 +94,6 @@ import {
   useEnvironmentScope,
   useEnvironmentScopeDenied,
 } from "../../state/session";
-import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 import { parseTimestampDate } from "../../timestampFormat";
 import type { SidebarThreadSummary } from "../../types";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -204,12 +208,20 @@ function PendingSyncLabel() {
 
 // Subscribes to the minute tick itself, so only the label re-renders each
 // minute. The minute is passed as the clock so it is the formatter's input.
-export function RelativeTimeLabel(props: { timestamp: string | null }) {
+export function RelativeTimeLabel(props: {
+  timestamp: string | null;
+  latestRun: SidebarThreadSummary["latestRun"];
+}) {
   const nowMinute = useNowMinute();
   const m = useMessages();
   return props.timestamp === null
     ? null
-    : formatCompactRelativeTime(props.timestamp, m, Date.parse(`${nowMinute}:00.000Z`));
+    : formatThreadTimeLabel(
+        props.timestamp,
+        props.latestRun,
+        m,
+        Date.parse(`${nowMinute}:00.000Z`),
+      );
 }
 
 export function SnoozeWakeLabel(props: { snoozedUntil: string }) {
@@ -247,6 +259,36 @@ function WorkingDurationLabel(props: { environmentId: EnvironmentId; startedMs: 
   const shownMs = useSyncExternalStore(clock.subscribe, readShownMs, readShownMs);
   const messages = useMessages();
   return <span className="tabular-nums">{formatWorkingDurationLabel(shownMs, messages)}</span>;
+}
+
+/** The status label, or a changing working word that screen readers still hear as the label. */
+function ThreadStatusText(props: {
+  label: string;
+  status: ThreadListStatus;
+  thread: Pick<SidebarThreadSummary, "environmentId" | "latestRun" | "runtime" | "goal">;
+}) {
+  const { label, status, thread } = props;
+  const startedMs =
+    status === "working" && thread.goal?.status !== "active"
+      ? Date.parse(resolveWorkingStartedAt(thread) ?? "")
+      : Number.NaN;
+  if (Number.isNaN(startedMs)) return label;
+  return (
+    <>
+      <span className="sr-only">{label}</span>
+      <WorkingWord environmentId={thread.environmentId} startedMs={startedMs} />
+    </>
+  );
+}
+
+function WorkingWord(props: { environmentId: EnvironmentId; startedMs: number }) {
+  const readWord = () =>
+    resolveWorkingWord(
+      props.startedMs,
+      toServerClock(props.environmentId, secondTick.getSnapshot()) - props.startedMs,
+    );
+  const clock = visibleClock(secondTick, useOwnerWindow());
+  return <span aria-hidden>{useSyncExternalStore(clock.subscribe, readWord, readWord)}</span>;
 }
 
 function terminalProcessLabel(count: number, resolve: MessageResolver): string {
@@ -850,9 +892,11 @@ export function resolveSidebarThreadStatus(
 export function ThreadTopStatusLabel(props: {
   topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
   status: ThreadListStatus;
-  thread: Pick<SidebarThreadSummary, "environmentId" | "latestRun" | "runtime">;
+  thread: Pick<SidebarThreadSummary, "environmentId" | "latestRun" | "runtime" | "goal">;
 }) {
   const { topStatus, status, thread } = props;
+  const messages = useMessages();
+  const doneMs = topStatus.icon === "done" ? resolveLastRunDurationMs(thread.latestRun) : null;
   const durationStart =
     status === "preparing" || status === "working"
       ? resolveWorkingStartedAt(thread)
@@ -865,7 +909,10 @@ export function ThreadTopStatusLabel(props: {
       {/* Not a live region: a collapsed sidebar is inert, so
           BackgroundThreadAnnouncer and the open thread's
           timeline speak status changes instead. */}
-      {topStatus.label}
+      <ThreadStatusText label={topStatus.label} status={status} thread={thread} />
+      {doneMs !== null ? (
+        <span className="tabular-nums">· {formatWorkingDurationLabel(doneMs, messages)}</span>
+      ) : null}
       {durationStart !== null ? (
         <span aria-hidden>
           <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
@@ -1619,7 +1666,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       providerEntryByInstanceId={props.providerEntryByInstanceId}
     />
   );
-  const activityTime = <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />;
+  const activityTime = (
+    <RelativeTimeLabel
+      timestamp={resolveThreadActivityTimestamp(thread)}
+      latestRun={thread.latestRun}
+    />
+  );
   const runningSubagents = thread.runningSubagentCount ?? 0;
   const subagentsLabel = gt`${plural(
     { count: runningSubagents },
@@ -2067,7 +2119,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       )}
                     >
                       <TopStatusIcon icon={topStatus.icon} />
-                      {outline ? null : topStatus.label}
+                      {outline ? null : (
+                        <ThreadStatusText label={topStatus.label} status={status} thread={thread} />
+                      )}
                     </span>
                   ) : outline ? null : (
                     <span className="text-xs">
@@ -2077,6 +2131,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                             ? resolveSettledThreadTimestamp(thread)
                             : resolveThreadActivityTimestamp(thread)
                         }
+                        latestRun={thread.latestRun}
                       />
                     </span>
                   )}
@@ -2269,7 +2324,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   {statusInSlot && statusNode !== null ? (
                     statusNode
                   ) : timeInStatusSlot ? (
-                    <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+                    <RelativeTimeLabel
+                      timestamp={resolveThreadActivityTimestamp(thread)}
+                      latestRun={thread.latestRun}
+                    />
                   ) : null}
                 </span>
                 {hasStatusSlotControls ? (
@@ -2579,7 +2637,10 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
               />
             </span>
             <span className="min-w-8 shrink-0 text-right text-xs text-muted-foreground/55 tabular-nums">
-              <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+              <RelativeTimeLabel
+                timestamp={resolveThreadActivityTimestamp(thread)}
+                latestRun={thread.latestRun}
+              />
             </span>
           </span>
           {props.searchMatch ? (

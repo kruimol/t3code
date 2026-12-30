@@ -10,6 +10,11 @@ import {
   threadRuntimeCanArchive,
   workingDurationShownMs,
 } from "@t3tools/client-runtime/state/models";
+import {
+  resolveLastRunDurationMs,
+  resolveWorkingWord,
+  workingWordShownMs,
+} from "@t3tools/client-runtime/state/thread-run-labels";
 import { threadCanChangeProject } from "@t3tools/client-runtime/state/peerLinks";
 import { canMarkThreadUnread } from "@t3tools/client-runtime/state/thread-selection";
 import type {
@@ -601,6 +606,9 @@ function threadCardStatus(
         ? (thread.latestRun?.completedAt ?? null)
         : resolveThreadWorkingStartedAt(thread),
     showsTimer: busy,
+    showsWorkingWord: status === "working" && thread.goal?.status !== "active",
+    /** How long the finished run took, shown after Done. */
+    runMs: status === "ready" && isUnread ? resolveLastRunDurationMs(thread.latestRun) : null,
     recede,
     muteTitle:
       status === "ready" &&
@@ -613,6 +621,40 @@ function threadCardStatus(
     // Busy rows already fade, and rows that ask for something stay clear.
     syncDimmed: syncing && status === "ready",
   };
+}
+
+/** The status label, or a changing working word; one mounted Text across both. */
+function StatusText(props: {
+  readonly card: ReturnType<typeof threadCardStatus>;
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly fontWeight: "bold" | "regular";
+  readonly color: string;
+  readonly layout: typeof MARGIN_LEFT_4_LAYOUT | undefined;
+  readonly style: { readonly opacity: number };
+}) {
+  const m = useMessages();
+  const { card } = props;
+  const startedMs = card.showsWorkingWord ? Date.parse(card.timerStartedAt ?? "") : Number.NaN;
+  const active = Number.isFinite(startedMs);
+  const shownMs = useSecondClock(active, (nowMs) =>
+    active ? workingWordShownMs(toServerClock(props.environmentId, nowMs) - startedMs) : 0,
+  );
+  return (
+    <Text
+      fontSize={13}
+      fontWeight={props.fontWeight}
+      color={props.color}
+      layout={props.layout}
+      style={props.style}
+    >
+      {active
+        ? resolveWorkingWord(startedMs, shownMs)
+        : card.entry === DONE_STATUS && !card.showsWoke && card.runMs !== null
+          ? `${props.label} · ${formatWorkingDurationLabel(card.runMs, m)}`
+          : props.label}
+    </Text>
+  );
 }
 
 function Duration(props: {
@@ -901,17 +943,19 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
               color={statusColor}
               opacity={fadeOpacity}
             />
-            <Text
-              fontSize={13}
+            <StatusText
+              card={card}
+              environmentId={thread.environmentId}
+              label={
+                card.showsWoke
+                  ? m(msg({ context: "thread came back from snooze" })`Woke`)
+                  : m(card.entry!.label)
+              }
               fontWeight="bold"
               color={statusColor}
               layout={MARGIN_LEFT_4_LAYOUT}
               style={fadeStyle}
-            >
-              {card.showsWoke
-                ? m(msg({ context: "thread came back from snooze" })`Woke`)
-                : m(card.entry!.label)}
-            </Text>
+            />
             {card.showsTimer ? (
               <View layout={MARGIN_LEFT_4_LAYOUT}>
                 <Duration
@@ -991,19 +1035,21 @@ function renderStatusControl(input: {
         color={color}
         opacity={fadeOpacity}
       />
-      <Text
-        fontSize={13}
+      <StatusText
+        card={card}
+        environmentId={input.environmentId}
+        label={
+          card.showsWoke
+            ? m(msg({ context: "thread came back from snooze" })`Woke`)
+            : card.entry === undefined
+              ? input.timeLabel
+              : m(card.entry.label)
+        }
         fontWeight={hasStatus ? "bold" : "regular"}
         color={color}
         layout={hasStatus ? MARGIN_LEFT_4_LAYOUT : undefined}
         style={fadeStyle}
-      >
-        {card.showsWoke
-          ? m(msg({ context: "thread came back from snooze" })`Woke`)
-          : card.entry === undefined
-            ? input.timeLabel
-            : m(card.entry.label)}
-      </Text>
+      />
       {card.showsTimer ? (
         <View layout={MARGIN_LEFT_4_LAYOUT}>
           <Duration

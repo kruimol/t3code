@@ -416,7 +416,10 @@ function RecentThreadRow(props: {
             ) : current ? (
               gt({ context: "the thread you are on now" })`Current`
             ) : (
-              <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+              <RelativeTimeLabel
+                timestamp={resolveThreadActivityTimestamp(thread)}
+                latestRun={thread.latestRun}
+              />
             )}
           </span>
         </span>

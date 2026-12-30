@@ -37,6 +37,11 @@ import {
   resolveThreadWorkingStartedAt,
   workingDurationShownMs,
 } from "@t3tools/client-runtime/state/models";
+import {
+  resolveLastRunDurationMs,
+  resolveWorkingWord,
+  workingWordShownMs,
+} from "@t3tools/client-runtime/state/thread-run-labels";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind, ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ThreadIssueLink } from "@t3tools/contracts/issue";
@@ -309,6 +314,16 @@ function ThreadListDuration(props: {
   );
 }
 
+function ThreadListWorkingWord(props: {
+  readonly environmentId: EnvironmentId;
+  readonly startedMs: number;
+}) {
+  const shownMs = useVisibleSecondClock(true, (nowMs) =>
+    workingWordShownMs(toServerClock(props.environmentId, nowMs) - props.startedMs),
+  );
+  return resolveWorkingWord(props.startedMs, shownMs);
+}
+
 /** The status a row with `status` shows, or undefined when it shows none. */
 export function threadRowStatusLabel(
   status: ThreadListStatus,
@@ -328,6 +343,10 @@ export type ThreadRowStatusValue =
       readonly label: StatusLabel;
       /** When the timer after the label started, or null for no timer. */
       readonly timerStartedAt: string | null;
+      /** A changing working word takes the label's place. */
+      readonly workingWord?: boolean;
+      /** How long the finished run took, or null for no length. */
+      readonly runMs?: number | null;
     };
 
 /** A thread row's run status, shared by the thread list and the Thread rows preview. */
@@ -370,6 +389,7 @@ export function ThreadRowStatus(props: {
     );
   }
   const { label } = value;
+  const wordStartedMs = value.workingWord ? Date.parse(value.timerStartedAt ?? "") : Number.NaN;
   return (
     <View className="flex-row items-center gap-1">
       <SymbolView
@@ -387,7 +407,12 @@ export function ThreadRowStatus(props: {
           selected ? selectedThreadRowColors.foregroundClassName : label.className,
         )}
       >
-        {label.label === null ? null : m(label.label)}
+        {Number.isFinite(wordStartedMs) ? (
+          <ThreadListWorkingWord environmentId={props.environmentId} startedMs={wordStartedMs} />
+        ) : label.label === null ? null : (
+          m(label.label)
+        )}
+        {value.runMs == null ? null : ` · ${formatWorkingDurationLabel(value.runMs, m)}`}
         {value.timerStartedAt === null ? null : (
           <ThreadListDuration
             environmentId={props.environmentId}
@@ -2448,6 +2473,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             : status === "waiting"
               ? (thread.latestRun?.completedAt ?? null)
               : null,
+        workingWord: status === "working" && thread.goal?.status !== "active",
+        runMs: status === "ready" ? resolveLastRunDurationMs(thread.latestRun) : null,
       }}
     />
   ) : undefined;

@@ -9,6 +9,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
+import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -17,6 +18,11 @@ import {
   resolveThreadWorkingStartedAt,
   workingDurationShownMs,
 } from "./models.ts";
+import {
+  formatThreadTimeLabel,
+  resolveLastRunDurationMs,
+  resolveWorkingWord,
+} from "./threadRunLabels.ts";
 import { v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { deriveLatestThreadRun, deriveThreadRuntime } from "./threadExecution.ts";
 import { isThreadWorking } from "./threadInbox.ts";
@@ -36,6 +42,34 @@ describe("V2 client presentation", () => {
     }
     // Each second up to 59s, then each minute up to 2h 0m.
     expect(changes).toBe(59 + 120);
+  });
+
+  it("changes the working word every ten seconds, the same way on every device", () => {
+    for (const startedMs of [0, 1_798_000_000_123, 1_798_000_400_456]) {
+      const word = (elapsedMs: number) => resolveWorkingWord(startedMs, elapsedMs);
+      // A device clock slightly behind the server's reads as the start.
+      expect(word(-500)).toBe(word(0));
+      for (let ms = 0; ms < 20 * 60_000; ms += 10_000) {
+        expect(word(ms)).toMatch(/^[A-Z]\S+ing$/);
+        expect(word(ms + 9_999)).toBe(word(ms));
+        expect(word(ms + 10_000)).not.toBe(word(ms));
+      }
+    }
+  });
+
+  it("adds the last run's length to a thread's time only once that run ended", () => {
+    const nowMs = Date.parse("2026-12-30T12:12:00.000Z");
+    const run = {
+      startedAt: "2026-12-30T12:00:00.000Z",
+      completedAt: "2026-12-30T12:02:00.000Z",
+    };
+    const label = (latestRun: Parameters<typeof resolveLastRunDurationMs>[0]) =>
+      formatThreadTimeLabel(run.completedAt, latestRun, mSource, nowMs);
+    expect(label(run)).toBe("10m ago · 2m");
+    expect(label(null)).toBe("10m");
+    expect(label({ ...run, startedAt: null })).toBe("10m");
+    expect(label({ ...run, completedAt: null })).toBe("10m");
+    expect(label({ startedAt: run.completedAt, completedAt: run.startedAt })).toBe("10m");
   });
 
   it("moves a running thread with any question out of Working", () => {

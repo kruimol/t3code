@@ -62,6 +62,10 @@ import {
 } from "@t3tools/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
+import {
+  formatRunLengthSuffix,
+  resolveWorkingWord,
+} from "@t3tools/client-runtime/state/thread-run-labels";
 import { formatWholeSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
@@ -979,6 +983,9 @@ const AssistantMessage = memo(function AssistantMessage(props: {
       ? environmentThreadDetails.assistantMessageTextAtom(threadRef, itemId)
       : noStreamingText,
   );
+  const runLength = useAtomValue(environmentThreadDetails.quietThreadAtom(threadRef), (thread) =>
+    formatRunLengthSuffix(thread?.projection.runs, message.runId, m),
+  );
   const onCite = useCiteSelection(message.id);
   const text = liveText ?? message.text;
   const shownText = useMemo(() => blankCodexQuestionFences(text), [text]);
@@ -1043,7 +1050,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
             <ForkButton threadRef={threadRef} projectedItem={message.projectedItem} />
           ) : null}
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
-            {formatMessageTime(message.updatedAt)}
+            {`${formatMessageTime(message.updatedAt)}${runLength}`}
           </Text>
         </View>
       ) : null}
@@ -1104,13 +1111,13 @@ const RunFold = memo(function RunFold(props: {
       ? m(msg("Couldn't load work. Tap to retry."))
       : null;
   const loading = !working && entry.expanded && hasDeferredWork && error === null;
+  const workingMs = working
+    ? toServerClock(threadRef.environmentId, nowMs) - Date.parse(workingSince)
+    : 0;
   const label = working
     ? m(
-        msg`Working for ${{
-          duration: formatWholeSecondsDuration(
-            toServerClock(threadRef.environmentId, nowMs) - Date.parse(workingSince),
-            m,
-          ),
+        msg`${{ word: resolveWorkingWord(Date.parse(workingSince), workingMs) }} for ${{
+          duration: formatWholeSecondsDuration(workingMs, m),
         }}`,
       )
     : error === null

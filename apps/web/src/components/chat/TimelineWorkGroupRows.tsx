@@ -13,6 +13,8 @@ import {
   workEntriesViewedImagePaths,
 } from "@t3tools/client-runtime/work-log/presentation";
 import { resolveWorkGroupScrollAnchor } from "@t3tools/client-runtime/work-log/scroll-anchor";
+import { toServerClock } from "@t3tools/client-runtime/clock";
+import { resolveWorkingWord } from "@t3tools/client-runtime/state/thread-run-labels";
 import { useAssetUrls } from "~/assets/assetUrls";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
@@ -129,6 +131,21 @@ function WorkingTimer({ createdAt }: { createdAt: string }) {
         true,
       )}
       className="tabular-nums"
+    />
+  );
+}
+
+function WorkingWord({ createdAt }: { createdAt: string }) {
+  const { activeThreadEnvironmentId } = use(TimelineRowCtx);
+  return (
+    <span
+      ref={tickTextContent((nowMs) => {
+        const startedMs = Date.parse(createdAt);
+        return resolveWorkingWord(
+          startedMs,
+          toServerClock(activeThreadEnvironmentId, nowMs) - startedMs,
+        );
+      }, true)}
     />
   );
 }
@@ -411,7 +428,7 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     <CompactingLabel createdAt={row.createdAt} />
   ) : row.createdAt ? (
     <T>
-      Working for <WorkingTimer createdAt={row.createdAt} />
+      <WorkingWord createdAt={row.createdAt} /> for <WorkingTimer createdAt={row.createdAt} />
     </T>
   ) : (
     <T>Working...</T>

@@ -20,6 +20,10 @@ import {
 } from "../read-aloud/readAloudFollow";
 import { resolveWorktreeSetupAnchorIndex } from "./worktree-setup-state";
 import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
+import {
+  formatRunLengthSuffix,
+  resolveWorkingWord,
+} from "@t3tools/client-runtime/state/thread-run-labels";
 import { formatWholeSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { Sheet } from "../../components/ui/Sheet";
 import { ListActionRow } from "../../components/ui/ListActionRow";
@@ -2077,6 +2081,7 @@ function RunFoldWorking(props: {
   rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
 }) {
   const nowMs = toServerClock(props.environmentId, useVisibleSecondClock(true));
+  const startedMs = Date.parse(props.startedAt);
   const gt = useGT();
   const messages = useMessages();
   return (
@@ -2085,8 +2090,8 @@ function RunFoldWorking(props: {
       numberOfLines={1}
       className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
     >
-      {gt`Working for ${{
-        duration: formatWholeSecondsDuration(nowMs - Date.parse(props.startedAt), messages),
+      {gt`${{ word: resolveWorkingWord(startedMs, nowMs - startedMs) }} for ${{
+        duration: formatWholeSecondsDuration(nowMs - startedMs, messages),
       }}`}
     </Text>
   );
@@ -2221,6 +2226,13 @@ type AssistantMessageRowProps = {
   readonly replyActionSize: { readonly button: number; readonly icon: number };
 };
 
+function RunLength(props: { readonly threadRef: ScopedThreadRef; readonly runId: RunId | null }) {
+  const m = useMessages();
+  return useAtomValue(environmentThreadDetails.quietThreadAtom(props.threadRef), (thread) =>
+    formatRunLengthSuffix(thread?.projection.runs, props.runId, m),
+  );
+}
+
 /**
  * Isolated leaf that subscribes to `assistantMessageTextAtom` while streaming, so
  * assistant text deltas only re-render this row instead of `ThreadFeed` or its parent screen.
@@ -2313,6 +2325,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
           />
           <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
             {props.formatMessageTime(message.updatedAt)}
+            {detailRef === null ? null : <RunLength threadRef={detailRef} runId={message.runId} />}
           </Text>
         </View>
       ) : null}

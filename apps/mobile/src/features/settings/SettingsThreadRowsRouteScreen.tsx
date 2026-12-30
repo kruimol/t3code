@@ -45,6 +45,7 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { Sheet } from "../../components/ui/Sheet";
 import { cn } from "../../lib/cn";
 import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
+import { formatThreadTimeLabel } from "@t3tools/client-runtime/state/thread-run-labels";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { presentThreadPr } from "../../state/thread-pr-presentation";
@@ -384,8 +385,9 @@ export function SettingsThreadRowsRouteScreen() {
                   variant="card"
                   pinned={sample.pinned}
                   wokeAt={sample.wokeAt}
-                  timeLabel={formatCompactRelativeTime(
+                  timeLabel={formatThreadTimeLabel(
                     resolveThreadActivityTimestamp(sample.thread) ?? sample.thread.createdAt,
+                    sample.thread.latestRun,
                     m,
                     previewNow,
                   )}
