@@ -108,6 +108,33 @@ it.effect("leaves the user's own files and links alone and reports them", () =>
   }).pipe(Effect.scoped, provide),
 );
 
+it.effect("reports a link it can't make and still makes the others", () =>
+  Effect.gen(function* () {
+    const { fs, home, sync } = yield* setup;
+    yield* fs.writeFileString(`${home}/.claude/skills`, "not a folder");
+    const status = yield* sync.run;
+    assert.include(status.error, `${home}/.claude/skills/one`);
+    assert.isNotNull(status.syncedAt);
+    assert.deepStrictEqual(
+      status.agents.map(({ linked }) => linked),
+      [["AGENTS.md"], ["one", "AGENTS.md"]],
+    );
+  }).pipe(Effect.scoped, provide),
+);
+
+it.effect("keeps a link whose target ends in a slash, as Windows junctions do", () =>
+  Effect.gen(function* () {
+    const { fs, home, sync } = yield* setup;
+    yield* sync.run;
+    const skill = `${home}/.claude/skills/one`;
+    const target = `${yield* fs.readLink(skill)}/`;
+    yield* fs.remove(skill);
+    yield* fs.symlink(target, skill);
+    yield* sync.run;
+    assert.strictEqual(yield* fs.readLink(skill), target);
+  }).pipe(Effect.scoped, provide),
+);
+
 it.effect("removes only its own links when switched off", () =>
   Effect.gen(function* () {
     const { fs, home, settings, sync } = yield* setup;

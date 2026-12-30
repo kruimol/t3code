@@ -137,6 +137,14 @@ the environment. New threads use them.
   that environment. A custom skill replaces the repository's skill of the same name, and a custom
   `AGENTS.md` replaces the repository's.
 
+To use the repository on your other machines too, click **Apply to all connected machines**. It turns
+sync on and sets this repository on each machine this app is connected to, replacing a repository set
+there. Each machine then syncs by itself, so git must be signed in there if the repository is private.
+Custom files aren't copied. Click it again after you connect a new machine or change the repository.
+
+On Windows, turn on **Developer Mode** in the Windows settings. Skills work without it, but Windows
+then refuses the link to `AGENTS.md`.
+
 T3 Code never overwrites a file, folder or link it didn't make. It lists the path under **Status**
 instead. Move yours away and sync again to use the shared one. If the repository can't be reached, the
 last synced version stays in place. Agents with a custom home folder aren't covered.

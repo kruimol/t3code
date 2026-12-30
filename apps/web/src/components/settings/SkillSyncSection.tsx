@@ -1,3 +1,8 @@
+import {
+  environmentWriteFailure,
+  type MatrixEnvironment,
+} from "@t3tools/client-runtime/environment-matrix";
+import { applySkillSync } from "@t3tools/client-runtime/tools-settings";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
 import {
@@ -7,10 +12,12 @@ import {
   type SkillSyncSettings,
   type SkillSyncStatus,
 } from "@t3tools/contracts/skillSync";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { T, useGT, useMessages } from "gt-react";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useId, useState } from "react";
 
+import { useEnvironments } from "../../state/environments";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -29,6 +36,7 @@ import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
+import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 
 /** Links skills and rules from a git repository, and files added here, into every installed agent. */
@@ -131,6 +139,13 @@ export function SkillSyncSection({
           description={<SyncStatus status={status} error={error} />}
         />
       ) : null}
+      {settings.enabled && settings.repoUrl !== "" ? (
+        <OtherMachinesRow
+          environmentId={environmentId}
+          settings={settings}
+          disabled={!canEdit || busy}
+        />
+      ) : null}
       <SettingsRow
         title={gt`Custom files`}
         description={gt`Kept on this environment, outside the repository. A custom skill replaces the repository's skill of the same name.`}
@@ -195,6 +210,71 @@ export function SkillSyncSection({
         </DialogPopup>
       </Dialog>
     </SettingsSection>
+  );
+}
+
+function OtherMachinesRow({
+  environmentId,
+  settings,
+  disabled,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly settings: SkillSyncSettings;
+  readonly disabled: boolean;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const { environments } = useEnvironments();
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
+  const run = useAtomCommand(serverEnvironment.skillSyncRun, { reportFailure: false });
+  const [applying, setApplying] = useState(false);
+  const others = environments.flatMap((other): MatrixEnvironment[] =>
+    other.environmentId !== environmentId && other.connection.phase === "connected"
+      ? [
+          {
+            environmentId: other.environmentId,
+            label: other.label,
+            machine: resolveEnvironmentMachineKind(other.serverConfig),
+            online: true,
+          },
+        ]
+      : [],
+  );
+  if (others.length === 0) return null;
+
+  const apply = async () => {
+    setApplying(true);
+    const outcome = await applySkillSync(others, settings, { updateSettings, run });
+    setApplying(false);
+    const failure = environmentWriteFailure(outcome, m);
+    toastManager.add(
+      failure === null
+        ? { type: "success", title: gt`Skills synced to all connected machines` }
+        : stackedThreadToast({
+            type: "error",
+            title: gt`Skills not synced everywhere`,
+            description: failure.message,
+          }),
+    );
+  };
+
+  return (
+    <SettingsRow
+      title={gt`Other machines`}
+      description={gt`Turns on sync with this repository on ${{ machines: others.map(({ label }) => label).join(", ") }}. It replaces a repository already set there.`}
+      control={
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={disabled || applying}
+          aria-busy={applying}
+          onClick={() => void apply()}
+        >
+          {applying && <Spinner size="sm" />}
+          <T>Apply to all connected machines</T>
+        </Button>
+      }
+    />
   );
 }
 

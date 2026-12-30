@@ -1,3 +1,6 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's symlink has no type argument, and Windows needs a junction to link without elevation.
+import * as NodeFSP from "node:fs/promises";
+
 import {
   SkillSyncError,
   type SkillSyncFile,
@@ -51,6 +54,7 @@ const make = Effect.gen(function* () {
   const settings = yield* ServerSettings.ServerSettingsService;
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const home = yield* HostProcess.HomeDirectory;
+  const isWindows = yield* HostProcess.isWindows;
   const lock = yield* Semaphore.make(1);
 
   const root = path.join(stateDir, "skill-sync");
@@ -103,7 +107,8 @@ const make = Effect.gen(function* () {
 
   const linkTarget = (file: string) =>
     fs.readLink(file).pipe(
-      Effect.map((target): string | undefined => target),
+      // Windows ends a junction's target with a separator.
+      Effect.map((target): string | undefined => path.resolve(path.dirname(file), target)),
       Effect.orElseSucceed(() => undefined),
     );
   const isOurs = (target: string | undefined) => target?.startsWith(root + path.sep) === true;
@@ -113,13 +118,25 @@ const make = Effect.gen(function* () {
   });
 
   /** False when something else is in the way. */
-  const link = Effect.fnUntraced(function* (from: string, to: string) {
+  const link = Effect.fnUntraced(function* (from: string, to: string, type: "junction" | "file") {
     const target = yield* linkTarget(to);
     if (target === from) return true;
     if (isOurs(target)) yield* fs.remove(to);
     else if (target !== undefined || (yield* fs.exists(to))) return false;
     yield* fs.makeDirectory(path.dirname(to), { recursive: true });
-    yield* fs.symlink(from, to);
+    yield* Effect.tryPromise({
+      // Windows refuses symlinks without Developer Mode, but allows a junction to a folder.
+      try: () => NodeFSP.symlink(from, to, type),
+      catch: (cause) =>
+        new SkillSyncError({
+          detail:
+            isWindows && type === "file"
+              ? "Windows didn't allow this link. Turn on Developer Mode in Windows, then sync again."
+              : cause instanceof Error
+                ? cause.message
+                : String(cause),
+        }),
+    });
     return true;
   });
 
@@ -143,14 +160,25 @@ const make = Effect.gen(function* () {
     }
 
     const agents: Array<SkillSyncStatus["agents"][number]> = [];
+    const problems: Array<string> = [];
     for (const agent of AGENTS) {
       if (!(yield* fs.exists(path.join(home, agent.home)))) continue;
       const linked: Array<string> = [];
       const conflicts: Array<string> = [];
-      const place = Effect.fnUntraced(function* (name: string, from: string, to: string) {
-        if (yield* link(from, to)) linked.push(name);
-        else conflicts.push(to);
-      });
+      const place = Effect.fnUntraced(
+        function* (name: string, from: string, to: string, type: "junction" | "file") {
+          if (yield* link(from, to, type)) linked.push(name);
+          else conflicts.push(to);
+        },
+        (effect, _name, _from, to) =>
+          effect.pipe(
+            Effect.catch((cause) =>
+              Effect.sync(() => {
+                problems.push(`${to}: ${cause.message}`);
+              }),
+            ),
+          ),
+      );
 
       const skillsDir = path.join(home, agent.skills);
       const rulesFile = path.join(home, agent.rules);
@@ -163,38 +191,41 @@ const make = Effect.gen(function* () {
         }
         if (rules === undefined) yield* removeOurs(rulesFile);
       }
-      for (const [name, from] of skills) yield* place(name, from, path.join(skillsDir, name));
-      if (rules !== undefined) yield* place(RULES_FILE, rules, rulesFile);
+      for (const [name, from] of skills) {
+        yield* place(name, from, path.join(skillsDir, name), "junction");
+      }
+      if (rules !== undefined) yield* place(RULES_FILE, rules, rulesFile, "file");
       if (linked.length + conflicts.length > 0) {
         agents.push({ name: agent.name, linked, conflicts });
       }
     }
-    return agents;
+    return { agents, error: problems.length === 0 ? null : problems.join("\n") };
   });
 
   const sync = Effect.fn("SkillSync.sync")(function* () {
     const { enabled, repoUrl } = (yield* settings.getSettings).skillSync;
     if (!enabled) {
-      last = { syncedAt: null, commit: null, error: null, agents: yield* linkAgents([], true) };
+      last = { syncedAt: null, commit: null, ...(yield* linkAgents([], true)) };
       return;
     }
     if (repoUrl === "") {
-      const agents = yield* linkAgents([customDir], true);
-      last = { syncedAt: yield* Clock.currentTimeMillis, commit: null, error: null, agents };
+      const links = yield* linkAgents([customDir], true);
+      last = { syncedAt: yield* Clock.currentTimeMillis, commit: null, ...links };
       return;
     }
     const repoDir = path.join(root, `repo-${encodeURIComponent(repoUrl)}`);
-    const error = yield* pull(repoUrl, repoDir).pipe(
+    const pullError = yield* pull(repoUrl, repoDir).pipe(
       Effect.as(null),
       Effect.catch((cause) => Effect.succeed(cause.message)),
     );
     const cloned = yield* fs.exists(repoDir);
+    // Without a clone the wanted skills are unknown, so links from an earlier repo stay.
+    const links = yield* linkAgents([repoDir, customDir], cloned);
     last = {
-      syncedAt: error === null ? yield* Clock.currentTimeMillis : last.syncedAt,
+      syncedAt: pullError === null ? yield* Clock.currentTimeMillis : last.syncedAt,
       commit: cloned ? yield* git(["-C", repoDir, "rev-parse", "--short", "HEAD"]) : null,
-      error,
-      // Without a clone the wanted skills are unknown, so links from an earlier repo stay.
-      agents: yield* linkAgents([repoDir, customDir], cloned),
+      agents: links.agents,
+      error: pullError ?? links.error,
     };
   });
 
@@ -204,7 +235,10 @@ const make = Effect.gen(function* () {
       .pipe(Effect.orElseSucceed((): Array<string> => []));
     const found = yield* Effect.forEach(entries.toSorted(), (entry) =>
       fs.readFileString(path.join(customDir, entry)).pipe(
-        Effect.map((content): SkillSyncFile => ({ path: entry, content })),
+        Effect.map((content): SkillSyncFile => ({
+          path: entry.replaceAll(path.sep, "/"),
+          content,
+        })),
         Effect.option,
       ),
     );

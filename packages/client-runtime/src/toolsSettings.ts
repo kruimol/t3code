@@ -13,13 +13,18 @@ import type { McpGatewayServer, McpGatewaySignOutInput } from "@t3tools/contract
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { McpStartupFailure, ServerProvider } from "@t3tools/contracts/server";
 import type { ServerSettings, ServerSettingsPatch } from "@t3tools/contracts/settings";
-import type { SkillSyncStatus } from "@t3tools/contracts/skillSync";
+import type { SkillSyncSettings, SkillSyncStatus } from "@t3tools/contracts/skillSync";
 import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
 import { fileDisplayName } from "@t3tools/shared/path";
 import * as Atom from "effect/reactivity/Atom";
 import { msg, type Msg } from "gt-i18n";
 
 import type { EnvironmentPresentation } from "./connection/presentation.ts";
+import {
+  type EnvironmentWriteOutcome,
+  type MatrixEnvironment,
+  writeToEnvironments,
+} from "./environmentMatrix.ts";
 import type { AtomCommandResult } from "./state/runtime.ts";
 
 const MCP_SERVER_GROUPS = ["signed-in", "needs-sign-in", "other"] as const;
@@ -678,3 +683,34 @@ export const SKILL_SOURCE_LABELS: Readonly<Record<SkillSource, string | Msg>> = 
   personal: msg({ context: "where a skill comes from" })`Personal`,
   agent: msg({ context: "where a skill comes from" })`Built into the agent`,
 };
+
+/** Turns skill sync on with this repository on each environment, and syncs there right away. */
+export function applySkillSync(
+  environments: ReadonlyArray<MatrixEnvironment>,
+  skillSync: SkillSyncSettings,
+  commands: {
+    readonly updateSettings: (target: {
+      readonly environmentId: EnvironmentId;
+      readonly input: { readonly patch: { readonly skillSync: SkillSyncSettings } };
+    }) => Promise<AtomCommandResult<ServerSettings, unknown>>;
+    readonly run: (target: {
+      readonly environmentId: EnvironmentId;
+      readonly input: Record<string, never>;
+    }) => Promise<AtomCommandResult<SkillSyncStatus, unknown>>;
+  },
+): Promise<EnvironmentWriteOutcome<MatrixEnvironment>> {
+  return writeToEnvironments(environments, async ({ environmentId }) => {
+    const saved = await commands.updateSettings({ environmentId, input: { patch: { skillSync } } });
+    if (saved._tag !== "Success") return saved;
+    // A server without skill sync drops the setting, so its default comes back.
+    if (!saved.value.skillSync.enabled) {
+      return {
+        refused: msg("This T3 Code version can't sync skills. Install the fork's build there."),
+      };
+    }
+    const synced = await commands.run({ environmentId, input: {} });
+    return synced._tag === "Success" && synced.value.error !== null
+      ? { refused: synced.value.error }
+      : synced;
+  });
+}

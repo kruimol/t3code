@@ -3,10 +3,14 @@ import {
   type AgentMcpServer,
   type McpServerConfig,
 } from "@t3tools/contracts/agentTools";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
-import { isAgentMcpServerInT3, skillsOverview } from "./toolsSettings.ts";
+import { applySkillSync, isAgentMcpServerInT3, skillsOverview } from "./toolsSettings.ts";
 
 const transport = { type: "http", url: "https://tracker.example/mcp", headers: [] } as const;
 const agentServer = (
@@ -68,6 +72,44 @@ describe("isAgentMcpServerInT3", () => {
         isAgentMcpServerInT3(agentServer("s", found), { s: { enabled: true, transport: own } }),
       ).toBe(expected);
     }
+  });
+});
+
+describe("applySkillSync", () => {
+  const environment = (id: string) => ({
+    environmentId: EnvironmentId.make(id),
+    label: id,
+    machine: "desktop" as const,
+    online: true,
+  });
+  const skillSync = { enabled: true, repoUrl: "https://example.com/skills.git" };
+  const status = { syncedAt: 1, commit: null, error: null, agents: [], files: [] };
+
+  it("syncs each machine, and names the ones that lack the feature or could not sync", async () => {
+    const ran: string[] = [];
+    const outcome = await applySkillSync(["good", "old", "broken"].map(environment), skillSync, {
+      // An older server drops the setting it doesn't know, so the default comes back.
+      updateSettings: async ({ environmentId, input }) =>
+        AsyncResult.success({
+          ...DEFAULT_SERVER_SETTINGS,
+          ...(environmentId === "old" ? {} : { skillSync: input.patch.skillSync }),
+        }),
+      run: async ({ environmentId }) => {
+        ran.push(environmentId);
+        return AsyncResult.success({
+          ...status,
+          error: environmentId === "broken" ? "Sign in to git." : null,
+        });
+      },
+    });
+    expect(ran).toEqual(["good", "broken"]);
+    expect(outcome.saved.map(({ label }) => label)).toEqual(["good"]);
+    expect(outcome.failed.map((entry) => [entry.environment.label, entry.reason(mSource)])).toEqual(
+      [
+        ["old", "This T3 Code version can't sync skills. Install the fork's build there."],
+        ["broken", "Sign in to git."],
+      ],
+    );
   });
 });
 
